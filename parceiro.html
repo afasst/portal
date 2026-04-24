@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal do Parceiro | AFA SST</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'afa-brand': { DEFAULT: '#b21212', hover: '#d62929', dark: '#8e0e0e' },
+                        'surface': { base: 'var(--bg-base)', card: 'var(--bg-card)', element: 'var(--bg-element)', border: 'var(--border-color)' },
+                        'content': { primary: 'var(--text-primary)', secondary: 'var(--text-secondary)', muted: 'var(--text-muted)' }
+                    },
+                    fontFamily: { 
+                        display: ['Sora', 'sans-serif'],
+                        body: ['Outfit', 'sans-serif']
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'float': 'float 6s ease-in-out infinite'
+                    },
+                    keyframes: {
+                        fadeInUp: { '0%': { opacity: 0, transform: 'translateY(30px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+                        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root { --bg-base: #f8fafc; --bg-card: #ffffff; --bg-element: #f1f5f9; --border-color: #e2e8f0; --text-primary: #0f172a; --text-secondary: #475569; --text-muted: #94a3b8; }
+        html.dark { --bg-base: #080808; --bg-card: #111111; --bg-element: #1a1a1a; --border-color: #222222; --text-primary: #fafafa; --text-secondary: #a1a1aa; --text-muted: #52525b; }
+        body { background: var(--bg-base); color: var(--text-primary); font-family: 'Outfit', sans-serif; transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        .input-field { background: var(--bg-element); border: 1px solid var(--border-color); color: var(--text-primary); transition: all 0.3s; }
+        .input-field:focus { border-color: #b21212; outline: none; box-shadow: 0 0 0 4px rgba(178,18,18,0.1); transform: translateY(-2px); }
+        .nav-btn { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); border-left: 3px solid transparent; }
+        .nav-btn:hover { background: var(--bg-element); color: var(--text-primary); transform: translateX(4px); }
+        .active-nav { background: rgba(178,18,18,0.1) !important; color: #b21212 !important; border-left: 3px solid #b21212 !important; transform: translateX(4px); }
+        .card { background: var(--bg-card); border: 1px solid var(--border-color); transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        .card:hover { border-color: rgba(178,18,18,0.4); transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .glass { background: var(--bg-card); backdrop-filter: blur(20px); border: 1px solid var(--border-color); }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden relative">
+    <aside class="w-64 border-r border-surface-border flex flex-col shrink-0 bg-surface-card z-20">
+        <div class="p-6 border-b border-surface-border">
+            <h1 class="text-xl font-black tracking-tight uppercase italic">AFA <span class="text-afa-brand">Parceiro</span></h1>
+            <div class="flex items-center gap-2 mt-2">
+                <span class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+                <span class="text-[10px] text-content-muted font-bold uppercase tracking-widest">Painel Contábil</span>
+            </div>
+        </div>
+        
+        <nav class="flex-1 px-4 py-6 space-y-2">
+            <button onclick="showView('dashboard', this)" class="nav-btn active-nav w-full flex items-center gap-3 px-4 py-3 text-xs font-bold rounded-xl">
+                <i class="ph-duotone ph-briefcase text-xl"></i> Minha Carteira
+            </button>
+            <button onclick="showView('envio-lote', this)" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-xs font-bold rounded-xl text-content-muted">
+                <i class="ph-duotone ph-upload-simple text-xl"></i> Enviar Documentos
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-surface-border">
+            <button onclick="logout()" class="w-full py-3 text-xs font-bold text-content-muted hover:text-content-primary transition-colors flex items-center justify-center gap-2">
+                <i class="ph ph-sign-out text-lg"></i> Sair
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col overflow-hidden">
+        <header class="h-16 border-b border-surface-border flex items-center justify-between px-6 bg-surface-card/80 backdrop-blur-xl shrink-0">
+            <div>
+                <h2 id="view-title" class="text-lg font-bold font-display">Minha Carteira</h2>
+                <p id="nome-parceiro" class="text-xs text-content-muted">Carregando...</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" class="p-2.5 rounded-xl hover:bg-surface-element transition-all text-content-muted hover:text-content-primary group">
+                    <svg class="w-5 h-5 dark:hidden group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    <svg class="w-5 h-5 hidden dark:block group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                </button>
+                <span class="bg-blue-500/10 text-blue-500 text-[10px] font-bold px-3 py-1 rounded-full border border-blue-500/20">Parceiro AFA</span>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-6 space-y-6 hide-scroll">
+            
+            <section id="view-dashboard" class="space-y-6">
+                <div class="flex justify-between items-end">
+                    <div>
+                        <h3 class="text-lg font-bold">Monitoramento de Clientes</h3>
+                        <p class="text-content-muted text-xs mt-1">Status de envio de eventos do eSocial deste mês.</p>
+                    </div>
+                </div>
+
+                <div class="card rounded-2xl overflow-hidden">
+                    <div id="container-carteira" class="p-8 text-center text-content-muted">Carregando...</div>
+                </div>
+            </section>
+
+            <section id="view-envio-lote" class="hidden space-y-6">
+                <div class="card p-8 max-w-2xl mx-auto">
+                    <h3 class="text-lg font-bold mb-2">Envio de Documentos</h3>
+                    <p class="text-content-muted text-sm mb-8">Selecione o cliente e anexe a documentação.</p>
+                    
+                    <form id="form-upload-parceiro" onsubmit="enviarArquivoAfa(event)" class="space-y-6">
+                        <div>
+                            <label class="text-xs font-bold text-content-muted uppercase mb-2 block">Cliente</label>
+                            <select id="select-empresa" required class="input-field w-full px-4 py-3 rounded-xl text-sm">
+                                <option value="">Carregando...</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="glass p-4 rounded-xl border-dashed">
+                                <p class="text-sm font-bold mb-2 flex items-center gap-2"><i class="ph-duotone ph-file-xls text-lg text-afa-brand"></i> Importar Planilha</p>
+                                <p class="text-content-muted text-xs mb-3">Excel com admissões/demissões</p>
+                                <input type="file" id="file-import-trab" accept=".xlsx,.xls,.csv" class="text-xs" onchange="importarTrabalhadores(event)">
+                            </div>
+                            
+                            <div class="glass p-4 rounded-xl border-dashed">
+                                <p class="text-sm font-bold mb-2 flex items-center gap-2"><i class="ph-duotone ph-file-pdf text-lg text-afa-brand"></i> Enviar Documentos</p>
+                                <p class="text-content-muted text-xs mb-3">PDFs de Fichas, ASOs</p>
+                                <input type="file" id="file-input" class="text-xs">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btn-submit" class="w-full py-4 bg-afa-brand text-white text-sm font-bold uppercase rounded-xl hover:bg-afa-brand-hover transition-all">
+                            Enviar para AFA
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script type="module" src="/src/parceiro/main.js"></script>
+</body>
+</html>
