@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acesso | AFA SST</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'afa-brand': { DEFAULT: '#b21212', hover: '#d62929', dark: '#8e0e0e' },
+                        'surface': {
+                            base: 'var(--bg-base)',
+                            card: 'var(--bg-card)',
+                            element: 'var(--bg-element)',
+                            border: 'var(--border-color)'
+                        },
+                        'content': {
+                            primary: 'var(--text-primary)',
+                            secondary: 'var(--text-secondary)',
+                            muted: 'var(--text-muted)'
+                        }
+                    },
+                    fontFamily: { 
+                        display: ['Sora', 'sans-serif'],
+                        body: ['Outfit', 'sans-serif']
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'fade-in': 'fadeIn 0.6s ease forwards',
+                        'float': 'float 6s ease-in-out infinite'
+                    },
+                    keyframes: {
+                        fadeInUp: { '0%': { opacity: 0, transform: 'translateY(30px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+                        fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+                        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg-base: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-element: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+        }
+        html.dark {
+            --bg-base: #080808;
+            --bg-card: #111111;
+            --bg-element: #1a1a1a;
+            --border-color: #222222;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #52525b;
+        }
+        
+        body { 
+            background-color: var(--bg-base); 
+            color: var(--text-primary); 
+            font-family: 'Outfit', sans-serif;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        .glass {
+            background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        
+        html.dark .glass {
+            background: rgba(17,17,17,0.8);
+        }
+        
+        .text-gradient {
+            background: linear-gradient(135deg, #b21212 0%, #d62929 50%, #ff6b6b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .border-gradient {
+            border: 1px solid transparent;
+            background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+                        linear-gradient(135deg, rgba(178,18,18,0.3), transparent) border-box;
+        }
+        
+        .card-tilt {
+            transform: perspective(1000px) rotateX(0deg) rotateY(0deg);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .card-tilt:hover {
+            transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateY(-4px);
+        }
+        
+        .input-field {
+            background-color: var(--bg-element);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .input-field:focus {
+            border-color: #b21212;
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(178, 18, 18, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .btn-primary {
+            background-color: #b21212;
+            color: white;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .btn-primary:hover {
+            background-color: #d62929;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(178,18,18,0.4);
+        }
+        
+        .btn-secondary {
+            background-color: var(--bg-element);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            border-color: #b21212;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="relative">
+
+    <div class="noise-overlay"></div>
+
+    <div class="w-full max-w-md p-6 relative z-10">
+        <!-- Logo -->
+        <div class="text-center mb-8 opacity-0 animate-fade-in-up">
+            <div class="relative inline-block mb-4">
+                <div class="w-16 h-16 bg-afa-brand rounded-2xl flex items-center justify-center font-black italic text-3xl mx-auto shadow-lg shadow-afa-brand/30 rotate-3">
+                    <span class="text-white">A</span>
+                </div>
+                <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-surface-card animate-pulse"></div>
+            </div>
+            <h1 class="text-3xl font-black tracking-tight font-display">AFA <span class="text-gradient">Portal</span></h1>
+            <p class="text-content-muted text-xs font-semibold uppercase tracking-[0.4em] mt-2">Inteligência em SST</p>
+        </div>
+
+        <!-- Abas -->
+        <div class="flex mb-8 glass p-1.5 rounded-2xl opacity-0 animate-fade-in-up" style="animation-delay: 0.1s;">
+            <button id="btn-gestao" class="flex-1 py-3 text-xs font-bold rounded-xl bg-surface-card border border-transparent text-content-primary transition-all hover:bg-afa-brand/10">
+                Gestão / RH
+            </button>
+            <button id="btn-aluno" class="flex-1 py-3 text-xs font-bold rounded-xl text-content-muted hover:text-content-primary transition-all hover:bg-surface-card">
+                Aluno (EAD)
+            </button>
+        </div>
+
+        <!-- Form Gestão -->
+        <form id="form-gestao" class="glass p-8 rounded-3xl space-y-5 border-gradient opacity-0 animate-fade-in-up" style="animation-delay: 0.2s;">
+            <div>
+                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">E-mail</label>
+                <div class="relative">
+                    <i class="ph ph-envelope absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                    <input type="email" id="email-gestao" placeholder="seu@email.com" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                </div>
+            </div>
+            <div>
+                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">Senha</label>
+                <div class="relative">
+                    <i class="ph ph-lock absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                    <input type="password" id="senha-gestao" placeholder="••••••••" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                </div>
+            </div>
+            <button type="submit" id="btn-submit-gestao" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+                <i class="ph ph-sign-in"></i>
+                Acessar Painel
+            </button>
+        </form>
+
+        <!-- Form Aluno -->
+        <form id="form-aluno" class="hidden glass p-8 rounded-3xl space-y-5 border-gradient opacity-0 animate-fade-in-up">
+            <div>
+                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">CPF</label>
+                <div class="relative">
+                    <i class="ph ph-user absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                    <input type="text" id="cpf-aluno" placeholder="000.000.000-00" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                </div>
+            </div>
+            <button type="submit" id="btn-submit-aluno" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+                <i class="ph ph-graduation-cap"></i>
+                Entrar no EAD
+            </button>
+        </form>
+
+        <!-- Footer -->
+        <p class="text-center text-content-muted text-xs mt-8 opacity-0 animate-fade-in-up" style="animation-delay: 0.3s;">© 2024 AFA Consultoria. Todos os direitos reservados.</p>
+    </div>
+
+    <script type="module" src="/src/auth/login.js"></script>
+</body>
+</html>
