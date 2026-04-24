@@ -141,7 +141,9 @@ export function setStoredSession(sessionData) {
 }
 
 /**
- * Verifica se há usuário logado (cache de UI)
+ * Verifica se há usuário logado.
+ * APENAS PARA ESTADO VISUAL DE UI (ex: mostrar/ocultar botão de login).
+ * NÃO USAR PARA AUTORIZAÇÃO - usar getSupabaseSession() para validação real.
  * @returns {boolean}
  */
 export function isLoggedIn() {

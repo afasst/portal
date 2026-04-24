@@ -246,4 +246,16 @@ if(themeToggle) {
     });
 }
 
-init();
+// Aguarda validação do guard antes de inicializar
+async function startApp() {
+    if (window.parceiroAccessGranted) {
+        await init();
+    } else {
+        await new Promise(resolve => {
+            document.addEventListener('parceiro:accessGranted', () => resolve(), { once: true });
+        });
+        await init();
+    }
+}
+
+startApp();
