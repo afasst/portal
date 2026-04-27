@@ -32,7 +32,8 @@ async function checkAdminAccess() {
         return false;
     }
 
-    // Admin autorizado - mantém compatibilidade com módulos legacy
+// Admin autorizado - marca acesso granted e mantém compatibilidade com módulos legacy
+    window.adminAccessGranted = true;
     console.log('>>> Admin autenticado:', perfil.nome);
     return true;
 }
@@ -43,10 +44,13 @@ window.logout = async function() {
 };
 
 // Executa verificação antes de tudo
-checkAdminAccess().then(isAuthorized => {
+const adminAccessChecked = checkAdminAccess().then(isAuthorized => {
     if (!isAuthorized) {
         console.log('>>> Acesso negado - redirecionando para login');
     } else {
         console.log('>>> Acesso autorizado - carregando módulos admin');
+        document.dispatchEvent(new CustomEvent('admin:accessGranted'));
     }
 });
+
+export { adminAccessChecked };

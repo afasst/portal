@@ -58,9 +58,9 @@ formAluno.addEventListener('submit', async (e) => {
     btn.disabled = true;
 
     try {
-        const { data: trab, error } = await supabase.from('trabalhadores').select('id, nome, cpf, status').eq('cpf', cpf).single();
+        const { data: trab, error } = await supabase.from('trabalhadores').select('id, nome, cpf, status_vinculo').eq('cpf', cpf).single();
         if (error || !trab) throw new Error("CPF não encontrado.");
-        if (trab.status !== 'ativo') throw new Error("Acesso inativo.");
+        if (trab.status_vinculo !== 'ativo') throw new Error("Acesso inativo.");
 
         localStorage.setItem('afa_aluno_session', JSON.stringify(trab));
         window.location.href = 'ead.html';
