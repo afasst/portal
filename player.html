@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player de Treinamento | AFA EAD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'afa-brand': { DEFAULT: '#b21212', hover: '#d62929', dark: '#8e0e0e' },
+                        'surface': {
+                            base: 'var(--bg-base)',
+                            card: 'var(--bg-card)',
+                            element: 'var(--bg-element)',
+                            border: 'var(--border-color)'
+                        },
+                        'content': {
+                            primary: 'var(--text-primary)',
+                            secondary: 'var(--text-secondary)',
+                            muted: 'var(--text-muted)'
+                        }
+                    },
+                    fontFamily: { 
+                        display: ['Sora', 'sans-serif'],
+                        body: ['Outfit', 'sans-serif']
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'fade-in': 'fadeIn 0.6s ease forwards',
+                        'float': 'float 6s ease-in-out infinite'
+                    },
+                    keyframes: {
+                        fadeInUp: { '0%': { opacity: 0, transform: 'translateY(30px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+                        fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+                        float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg-base: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-element: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+        }
+        html.dark {
+            --bg-base: #080808;
+            --bg-card: #111111;
+            --bg-element: #1a1a1a;
+            --border-color: #222222;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #52525b;
+        }
+        
+        body { 
+            background-color: var(--bg-base); 
+            color: var(--text-primary); 
+            font-family: 'Outfit', sans-serif;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .glass {
+            background: rgba(255,255,255,0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        
+        html.dark .glass {
+            background: rgba(17,17,17,0.8);
+        }
+        
+        .text-gradient {
+            background: linear-gradient(135deg, #b21212 0%, #d62929 50%, #ff6b6b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .border-gradient {
+            border: 1px solid transparent;
+            background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+                        linear-gradient(135deg, rgba(178,18,18,0.3), transparent) border-box;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col relative">
+
+    <div class="noise-overlay"></div>
+
+    <div id="global-loading"
+        class="fixed inset-0 z-[100] bg-surface-base flex flex-col items-center justify-center transition-all duration-500">
+        <div class="relative w-20 h-20">
+            <div class="absolute inset-0 border-4 border-surface-border rounded-full"></div>
+            <div class="absolute inset-0 border-t-4 border-afa-brand rounded-full animate-spin"></div>
+            <div class="absolute inset-0 m-auto w-8 h-8 bg-afa-brand rounded-xl flex items-center justify-center text-white font-black italic text-xs">
+                A
+            </div>
+        </div>
+        <p class="mt-6 text-content-primary text-xs font-bold uppercase tracking-[0.3em]">Sincronizando Módulo...</p>
+    </div>
+
+    <header class="h-16 border-b border-surface-border flex items-center justify-between px-6 bg-surface-card/80 backdrop-blur-2xl sticky top-0 z-50">
+        <div class="flex items-center gap-4">
+            <button onclick="window.history.back()"
+                class="p-2.5 rounded-xl hover:bg-surface-element text-content-muted hover:text-content-primary transition-all group">
+                <svg class="w-5 h-5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            <div class="h-6 w-[1px] bg-surface-border"></div>
+            <span id="header-categoria"
+                class="bg-afa-brand/10 text-afa-brand text-[11px] font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">Carregando...</span>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <div class="hidden lg:flex items-center gap-2 px-4 py-2 bg-surface-element rounded-xl">
+                <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span class="text-xs font-medium text-content-secondary">Online</span>
+            </div>
+            <button id="theme-toggle" class="p-2.5 rounded-xl hover:bg-surface-element transition-all text-content-muted hover:text-content-primary group">
+                <svg class="w-5 h-5 dark:hidden group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                <svg class="w-5 h-5 hidden dark:block group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col lg:flex-row">
+
+        <div class="flex-1 flex flex-col min-w-0 overflow-y-auto hide-scroll">
+
+            <div class="w-full bg-black aspect-video relative border-b border-surface-border group">
+                <iframe id="video-player" class="absolute inset-0 w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
+                <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
+            </div>
+
+            <div class="p-6 lg:p-10 space-y-8 max-w-4xl animate-fade-in-up">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <span id="header-categoria2" class="text-xs font-bold text-afa-brand uppercase tracking-wider bg-afa-brand/10 px-3 py-1 rounded-full">-</span>
+                        <span class="text-xs text-content-muted">•</span>
+                        <span class="text-xs text-content-muted" id="curso-duracao">-</span>
+                    </div>
+                    <h2 id="curso-titulo" class="text-3xl lg:text-4xl font-black text-content-primary tracking-tight font-display mb-3">Carregando Treinamento...</h2>
+                    <p id="curso-descricao" class="text-base text-content-secondary leading-relaxed">Aguarde enquanto os dados são sincronizados com o servidor da AFA.</p>
+                </div>
+
+                <div class="bg-surface-card border border-surface-border rounded-2xl p-6 space-y-5 border-gradient">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-afa-brand/10 rounded-xl flex items-center justify-center">
+                            <svg class="w-5 h-5 text-afa-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="font-bold uppercase tracking-wider text-sm text-content-primary font-display">AFA Intelligence</h3>
+                    </div>
+
+                    <div id="box-resumo-ia" class="hidden">
+                        <div class="bg-surface-element rounded-xl p-4 border-l-4 border-afa-brand">
+                            <p id="texto-resumo-ia" class="text-sm text-content-secondary leading-relaxed italic"></p>
+                        </div>
+                    </div>
+
+                    <button id="btn-gerar-ia" onclick="mostrarResumoIA()"
+                        class="w-max px-6 py-3 bg-surface-element border border-surface-border hover:bg-afa-brand hover:text-white hover:border-afa-brand text-content-secondary text-xs font-bold uppercase tracking-wider rounded-xl transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                        Gerar Resumo em Texto
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <aside class="w-full lg:w-96 bg-surface-card border-l border-surface-border overflow-y-auto hide-scroll p-6 flex flex-col gap-6 shrink-0">
+
+            <div class="p-5 bg-surface-element rounded-2xl border border-surface-border">
+                <h4 class="text-xs font-bold uppercase tracking-widest text-content-muted mb-4 font-display">Material de Apoio</h4>
+                <a id="btn-apostila" href="#" target="_blank"
+                    class="flex items-center gap-4 p-4 bg-surface-card hover:bg-afa-brand/5 rounded-xl transition-all border border-surface-border hover:border-afa-brand/50 group">
+                    <div class="w-12 h-12 bg-afa-brand/10 text-afa-brand rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="block text-sm font-bold text-content-primary mb-1 truncate">Apostila Completa</span>
+                        <span class="block text-xs text-content-muted uppercase">Download PDF</span>
+                    </div>
+                    <svg class="w-5 h-5 text-content-muted group-hover:translate-x-1 group-hover:text-afa-brand transition-all shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                </a>
+            </div>
+
+            <div class="p-5 bg-surface-element rounded-2xl border border-surface-border flex-1">
+                <h4 class="text-xs font-bold uppercase tracking-widest text-afa-brand mb-4 font-display">Fixação (Para Estudo)</h4>
+                <div id="lista-questoes" class="space-y-3">
+                    <p class="text-sm text-content-muted italic">Nenhuma questão de estudo cadastrada para este módulo.</p>
+                </div>
+            </div>
+
+            <div class="p-5 bg-afa-brand/5 rounded-2xl border border-afa-brand/20">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-8 h-8 bg-afa-brand rounded-lg flex items-center justify-center">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <span class="text-sm font-bold text-content-primary">Certificação</span>
+                </div>
+                <p class="text-xs text-content-muted leading-relaxed">Complete este módulo para receber seu certificado de conclusão.</p>
+            </div>
+
+        </aside>
+    </main>
+
+    <script type="module">
+        const themeToggle = document.getElementById('theme-toggle');
+        const html = document.documentElement;
+        const savedTheme = localStorage.getItem('afa_theme') || 'dark';
+        if (savedTheme === 'dark') html.classList.add('dark');
+        
+        themeToggle.addEventListener('click', () => {
+            html.classList.toggle('dark');
+            localStorage.setItem('afa_theme', html.classList.contains('dark') ? 'dark' : 'light');
+        });
+
+        import { createClient } from '@supabase/supabase-js';
+        import { requireEADGuard, getWorker } from '/src/auth/guardEAD.js';
+        const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+        let cacheIA = "";
+
+        async function initPlayer() {
+            const worker = await requireEADGuard();
+            if (!worker) return;
+            
+            const cursoId = localStorage.getItem('afa_current_course_id');
+            if (!cursoId) {
+                window.location.href = 'ead.html';
+                return;
+            }
+
+            try {
+                const { data: curso, error } = await supabase
+                    .from('cursos')
+                    .select('*')
+                    .eq('id', cursoId)
+                    .single();
+
+                if (error || !curso) throw new Error("Treinamento não encontrado.");
+
+                document.getElementById('header-categoria').innerText = curso.categoria || 'Módulo';
+                document.getElementById('header-categoria2').innerText = curso.categoria || 'Módulo';
+                document.getElementById('curso-titulo').innerText = curso.titulo;
+                document.getElementById('curso-descricao').innerText = curso.descricao || 'Sem descrição detalhada.';
+                document.getElementById('curso-duracao').innerText = (curso.duracao || 60) + ' min';
+
+                if (curso.url_video_principal) {
+                    document.getElementById('video-player').src = curso.url_video_principal;
+                }
+
+                if (curso.url_apostila_mestre) {
+                    document.getElementById('btn-apostila').href = curso.url_apostila_mestre;
+                } else {
+                    document.getElementById('btn-apostila').classList.add('opacity-50', 'pointer-events-none');
+                }
+
+                cacheIA = curso.resumo_ia_cache || "O sistema ainda não gerou um resumo inteligente para este módulo.";
+
+                if (curso.questoes_estudo_cache && Array.isArray(curso.questoes_estudo_cache)) {
+                    document.getElementById('lista-questoes').innerHTML = curso.questoes_estudo_cache.map((q, i) => `
+                        <div class="p-3 bg-surface-card border border-surface-border rounded-xl text-sm text-content-secondary leading-relaxed hover:border-afa-brand/40 hover:bg-afa-brand/5 transition-all cursor-help" title="Questão de estudo">
+                            <span class="text-afa-brand font-bold mr-2">${i + 1}.</span> ${q.pergunta || q}
+                        </div>
+                    `).join('');
+                }
+
+                document.getElementById('global-loading').classList.add('opacity-0');
+                setTimeout(() => document.getElementById('global-loading').classList.add('hidden'), 500);
+
+            } catch (err) {
+                alert("Erro ao carregar o curso: " + err.message);
+                window.location.href = 'ead.html';
+            }
+        }
+
+        window.mostrarResumoIA = () => {
+            const btn = document.getElementById('btn-gerar-ia');
+            const box = document.getElementById('box-resumo-ia');
+            const texto = document.getElementById('texto-resumo-ia');
+
+            btn.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Processando...';
+            btn.classList.add('animate-pulse');
+
+            setTimeout(() => {
+                btn.classList.add('hidden');
+                box.classList.remove('hidden');
+                box.classList.add('animate-fade-in-up');
+                texto.innerHTML = cacheIA.replace(/\n/g, '<br>');
+            }, 1200);
+        };
+
+        window.addEventListener('DOMContentLoaded', initPlayer);
+    </script>
+</body>
+
+</html>

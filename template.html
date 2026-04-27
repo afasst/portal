@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AFA Consultoria - Gestão Inteligente em SST. Portal de treinamentos, gestão de riscos e conformidade trabalhista.">
+    <meta name="keywords" content="SST, segurança do trabalho, consultoria, NRs, eSocial, PCMSO, PGR">
+    <meta name="author" content="AFA Consultoria">
+    <meta name="robots" content="index, follow">
+    
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="AFA Consultoria - Gestão Inteligente em SST">
+    <meta property="og:description" content="Portal de treinamentos e gestão de segurança do trabalho.">
+    <meta property="og:image" content="/assets/og-image.jpg">
+    <meta property="og:url" content="https://afasst.com.br">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="AFA Consultoria - Gestão Inteligente em SST">
+    <meta name="twitter:description" content="Portal de treinamentos e gestão de segurança do trabalho.">
+    
+    <!-- Favicons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    
+    <!-- Preconnect to external domains -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://api.supabase.com">
+    
+    <!-- Preload critical assets -->
+    <link rel="preload" href="./css/style.css" as="style">
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" as="style">
+    
+    <title><%= title %></title>
+    
+    <link rel="stylesheet" href="./css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body class="<%= bodyClass %>">
+    <!-- Global Loading -->
+    <div id="global-loading" class="fixed inset-0 bg-afa-dark z-[10000] flex flex-col items-center justify-center">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-afa-red mb-4"></div>
+        <div class="text-white font-bold tracking-widest text-xs uppercase animate-pulse">AFA Segurança e Saúde</div>
+    </div>
