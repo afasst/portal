@@ -246,16 +246,19 @@ if(themeToggle) {
     });
 }
 
-// Aguarda validação do guard antes de inicializar
+// Aguarda validação do guard E Supabase disponíveis
 async function startApp() {
-    if (window.parceiroAccessGranted) {
-        await init();
-    } else {
-        await new Promise(resolve => {
-            document.addEventListener('parceiro:accessGranted', () => resolve(), { once: true });
-        });
-        await init();
-    }
+    await Promise.all([
+        new Promise(resolve => {
+            if (window.parceiroAccessGranted) resolve();
+            else document.addEventListener('parceiro:accessGranted', () => resolve(), { once: true });
+        }),
+        new Promise(resolve => {
+            if (window.afaSupabaseReady) resolve();
+            else document.addEventListener('supabase:ready', () => resolve(), { once: true });
+        })
+    ]);
+    await init();
 }
 
 startApp();
