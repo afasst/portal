@@ -9,6 +9,7 @@
 
 import { getSupabaseSession, getUserProfile, logout as sessionLogout } from '/src/shared/session.js';
 
+// Valida permissões de acesso por perfil de usuário
 async function checkAdminAccess() {
     // Verifica sessão Supabase
     const session = await getSupabaseSession();
@@ -32,7 +33,7 @@ async function checkAdminAccess() {
         return false;
     }
 
-// Admin autorizado - marca acesso granted e mantém compatibilidade com módulos legacy
+    // Admin autorizado
     window.adminAccessGranted = true;
     console.log('>>> Admin autenticado:', perfil.nome);
     return true;
