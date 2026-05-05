@@ -75,7 +75,7 @@ AFAAdmin.CadastroModule = {
     // NAVEGAÇÃO DE TABS
     // --------------------------------------------
     showTab: function(tabId, button) {
-        const tabs = ['empresas', 'trabalhadores', 'parceiros', 'contatos', 'clinicas', 'profissionais'];
+        const tabs = ['empresas', 'trabalhadores', 'parceiros', 'contatos', 'clinicas', 'profissionais', 'funcoes'];
         
         // Update tab buttons
         document.querySelectorAll('.sub-tab').forEach(tab => {
@@ -121,14 +121,15 @@ AFAAdmin.CadastroModule = {
         }
     },
 
-    setupEventListeners: function() {
+setupEventListeners: function() {
         // Enter key listeners for search inputs
         const searchInputs = [
             'filtro-empresa-nome',
             'filtro-trab-nome',
             'filtro-contato-nome',
             'filtro-clinicas-nome',
-            'filtro-profissionais-nome'
+            'filtro-profissionais-nome',
+            'filtro-funcao-nome'
         ];
         
         searchInputs.forEach(id => {
@@ -477,7 +478,7 @@ AFAAdmin.CadastroModule = {
         }
     },
 
-    // --------------------------------------------
+// --------------------------------------------
     // CONTATOS
     // --------------------------------------------
     filtrarContatos: async function() {
@@ -796,31 +797,32 @@ AFAAdmin.CadastroModule = {
         return 'N/I';
     },
 
-    renderEmptyState: function(type) {
+renderEmptyState: function(type) {
         const icons = {
-            empresas: '<i class="ph ph-buildings text-4xl mb-3 opacity-20"></i>',
-            trabalhadores: '<i class="ph ph-users-three text-4xl mb-3 opacity-20"></i>'
+            'empresas': '<i class="ph ph-buildings text-4xl mb-3 opacity-20"></i>',
+            'trabalhadores': '<i class="ph ph-users-three text-4xl mb-3 opacity-20"></i>',
+            'parceiros': '<i class="ph ph-handshake text-4xl mb-3 opacity-20"></i>',
+            'contatos': '<i class="ph ph-user-list text-4xl mb-3 opacity-20"></i>',
+            'clinicas': '<i class="ph ph-hospital text-4xl mb-3 opacity-20"></i>',
+            'profissionais': '<i class="ph ph-stethoscope text-4xl mb-3 opacity-20"></i>',
+            'funcoes': '<i class="ph ph-briefcase text-4xl mb-3 opacity-20"></i>'
         };
         const msgs = {
-            empresas: 'Nenhuma empresa localizada com os filtros atuais.',
-            trabalhadores: 'Nenhum trabalhador localizado.'
+            'empresas': 'Nenhuma empresa localizada com os filtros atuais.',
+            'trabalhadores': 'Nenhum trabalhador localizado.',
+            'parceiros': 'Nenhum parceiro localizado.',
+            'contatos': 'Nenhum contato localizado.',
+            'clinicas': 'Nenhuma clínica localizada.',
+            'profissionais': 'Nenhum profissional localizado.',
+            'funcoes': 'Nenhuma função localizada.'
         };
         return `<tr><td colspan="7" class="p-16 text-center text-afa-text">
-            <div class="flex flex-col items-center">${icons[type] || ''}${msgs[type] || 'Nenhum registro encontrado.'}</div>
+            <div class="flex flex-col items-center">
+                ${icons[type] || ''}
+                <p class="text-sm font-medium">${msgs[type] || 'Nenhum registro encontrado.'}</p>
+            </div>
         </td></tr>`;
     },
-
-    // --------------------------------------------
-    // MODAIS (Professional Edition)
-    // --------------------------------------------
-abrirModalEmpresa: async function(id) {
-        const { data: parceiros } = await window.supabase.from('parceiros').select('id, nome, categoria').order('nome');
-        
-        let emp = null;
-        if (id) {
-            const result = await window.supabase.from('empresas').select('*').eq('id', id).single();
-            emp = result.data;
-        }
         
         const isNovo = !id;
         const titulo = isNovo ? 'Nova Empresa Cliente' : 'Editar Empresa Cliente';
