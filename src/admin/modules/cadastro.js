@@ -823,37 +823,13 @@ renderEmptyState: function(type) {
             </div>
         </td></tr>`;
     },
-        
+
+    abrirModalEmpresa: async function(id) {
         const isNovo = !id;
         const titulo = isNovo ? 'Nova Empresa Cliente' : 'Editar Empresa Cliente';
         const botaoSalvar = isNovo ? 'Cadastrar Cliente' : 'Salvar Alterações';
         
         const modal = this.criarModal('modal-empresa', `
-            <div class="bg-[#0a0a0a] border border-white/10 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.8)] flex flex-col scale-95 transition-all duration-500 opacity-0 transform-gpu" onclick="event.stopPropagation()">
-                <!-- Header Premium com Gradiente Sutil -->
-                <div class="p-8 border-b border-white/5 flex justify-between items-center bg-gradient-to-br from-afa-brand/10 via-transparent to-transparent relative overflow-hidden">
-                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(var(--afa-brand-rgb),0.05),transparent)] pointer-events-none"></div>
-                    <div class="flex items-center gap-5 relative z-10">
-                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-afa-brand/20 to-afa-brand/5 flex items-center justify-center text-afa-brand border border-afa-brand/30 shadow-lg shadow-afa-brand/10">
-                            <i class="ph-duotone ph-buildings text-4xl"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-2xl font-black text-white leading-tight tracking-tight">${titulo}</h3>
-                            <p class="text-[10px] text-afa-brand/60 uppercase tracking-[0.3em] font-black mt-1">SST COMMAND CENTER • GOVERNANÇA</p>
-                        </div>
-                    </div>
-                    <button onclick="fecharModal()" class="w-12 h-12 rounded-2xl hover:bg-white/5 flex items-center justify-center text-gray-500 hover:text-white transition-all border border-transparent hover:border-white/10">
-                        <i class="ph ph-x text-2xl"></i>
-                    </button>
-                </div>
-
-                <div class="p-10 overflow-y-auto space-y-10 hide-scroll flex-1 bg-[#0a0a0a]">
-                    <!-- Seção 1: Identificação -->
-                    <section class="space-y-6">
-                        <div class="flex items-center gap-3 text-afa-brand/80">
-                            <div class="w-1 h-4 bg-afa-brand rounded-full"></div>
-                            <span class="text-[11px] font-black uppercase tracking-[0.25em]">Identificação Corporativa</span>
-                        </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="space-y-2">
                                 <label class="text-[10px] font-bold text-gray-500 uppercase ml-1 flex items-center gap-1.5">
