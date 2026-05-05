@@ -640,7 +640,8 @@ AFAAdmin.SSOModule = {
     abrirNovoEncaminhamento: async function() {
         // Chamar a função abrirModalEncaminhamento sem parâmetros para abrir o modal para um novo encaminhamento
         AFAAdmin.SSOModule.abrirModalEncaminhamento();
-    }
+    },
+
     showSSOTab: function(tabId, button) {
         document.querySelectorAll('.sso-tab').forEach(tab => {
             tab.classList.remove('active', 'text-white');
