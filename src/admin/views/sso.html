@@ -1,0 +1,69 @@
+<div class="space-y-6">
+    <div class="flex gap-6 border-b border-surface-border pb-2 overflow-x-auto">
+        <button onclick="showSSOTab('vencimentos', this)" class="sso-tab sub-tab active text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Vencimentos ASO</button>
+        <button onclick="showSSOTab('encaminhamentos', this)" class="sso-tab sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Encaminhamentos</button>
+    </div>
+
+    <div id="sso-vencimentos" class="sso-content space-y-4">
+        <div class="flex flex-wrap gap-4">
+            <select id="filtro-sso-parceiro" class="input-field px-4 py-2 rounded-lg text-sm w-48">
+                <option value="">Todos os Parceiros</option>
+            </select>
+            <select id="filtro-sso-empresa" class="input-field px-4 py-2 rounded-lg text-sm w-48">
+                <option value="">Todas as Empresas</option>
+            </select>
+            <select id="filtro-sso-status" class="input-field px-4 py-2 rounded-lg text-sm w-40">
+                <option value="">Todos os Status</option>
+                <option value="pendente">Pendente</option>
+                <option value="realizado">Realizado</option>
+                <option value="vencido">Vencido</option>
+            </select>
+            <button onclick="AFAAdmin.SSOModule.filtrarVencimentos()" class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg hover:bg-afa-brand-hover">Filtrar</button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-surface-element text-content-muted text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Trabalhador</th>
+                        <th class="p-4 text-left">Empresa</th>
+                        <th class="p-4 text-left">Tipo</th>
+                        <th class="p-4 text-left">Vencimento</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-vencimentos-aso" class="divide-y divide-surface-border"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="sso-encaminhamentos" class="sso-content hidden space-y-4">
+        <div class="flex flex-wrap gap-4">
+            <select id="filtro-enc-parceiro" class="input-field px-4 py-2 rounded-lg text-sm w-48">
+                <option value="">Todos os Parceiros</option>
+            </select>
+            <select id="filtro-enc-empresa" class="input-field px-4 py-2 rounded-lg text-sm w-48">
+                <option value="">Todas as Empresas</option>
+            </select>
+            <button onclick="AFAAdmin.SSOModule.filtrarEncaminhamentos()" class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg hover:bg-afa-brand-hover">Filtrar</button>
+            <button onclick="AFAAdmin.SSOModule.abrirNovoEncaminhamento()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Novo Encaminhamento
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-surface-element text-content-muted text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Data</th>
+                        <th class="p-4 text-left">Trabalhador</th>
+                        <th class="p-4 text-left">Empresa</th>
+                        <th class="p-4 text-left">Tipo</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-encaminhamentos" class="divide-y divide-surface-border"></tbody>
+            </table>
+        </div>
+    </div>
+</div>

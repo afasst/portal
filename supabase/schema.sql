@@ -20,7 +20,14 @@ CREATE TABLE IF NOT EXISTS public.parceiros (
     tipo TEXT DEFAULT 'assessoria',
     cnpj TEXT,
     status TEXT DEFAULT 'ativo',
-    criado_em TIMESTAMPTZ DEFAULT NOW()
+    criado_em TIMESTAMPTZ DEFAULT NOW(),
+    categoria TEXT DEFAULT 'Contabilidade'
+        CHECK (categoria IN ('Contabilidade', 'Administradora', 'Consultoria de RH')),
+    responsavel TEXT,
+    whatsapp TEXT,
+    cidade TEXT,
+    estado TEXT,
+    observacoes TEXT
 );
 
 -- 3. Tabela: empresas (clientes)
@@ -310,8 +317,8 @@ CREATE POLICY "Cliente gerencia trabalhadores" ON public.trabalhadores FOR ALL U
 
 -- MOVIMENTAÇÕES MENSAIS
 CREATE POLICY "Admin acesso total movimentacoes" ON public.movimentacoes_mensais FOR ALL USING (public.is_admin());
-CREATE POLICY "Parceiro ver movimentacoes" ON public.movimentacoes_mensais FOR SELECT USING (empresa_id IN (SELECT id FROM public.empresas WHERE parceiro_id = auth.uid()));
-CREATE POLICY "Cliente ver movimentacoes" ON public.movimentacoes_mensais FOR SELECT USING (empresa_id IN (SELECT id FROM public.empresas WHERE gestor_id = auth.uid()));
+CREATE POLICY "Parceiro gerencia movimentacoes" ON public.movimentacoes_mensais FOR ALL USING (empresa_id IN (SELECT id FROM public.empresas WHERE parceiro_id = auth.uid()));
+CREATE POLICY "Cliente gerencia movimentacoes" ON public.movimentacoes_mensais FOR ALL USING (empresa_id IN (SELECT id FROM public.empresas WHERE gestor_id = auth.uid()));
 
 -- SOLICITAÇÕES ASO
 CREATE POLICY "Admin acesso total solicitacoes" ON public.solicitacoes_aso FOR ALL USING (public.is_admin());

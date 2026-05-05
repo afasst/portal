@@ -1,0 +1,111 @@
+<section id="view-dashboard" class="space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="card p-6 opacity-0 animate-fade-in-up hover:border-afa-brand transition-colors cursor-pointer"
+            onclick="AFAAdmin.NavigationModule.switchView('cadastros')">
+            <p class="text-content-muted text-xs font-bold uppercase tracking-wider mb-2">Empresas</p>
+            <p id="kpi-empresas-ativas"
+                class="text-4xl font-black tracking-tighter tabular-nums text-content-primary">-</p>
+        </div>
+        <div class="card p-6 opacity-0 animate-fade-in-up hover:border-afa-brand transition-colors cursor-pointer"
+            style="animation-delay: 0.1s;"
+            onclick="AFAAdmin.NavigationModule.switchView('cadastros')">
+            <p class="text-content-muted text-xs font-bold uppercase tracking-wider mb-2">Trabalhadores Ativos</p>
+            <p id="kpi-vidas"
+                class="text-4xl font-black tracking-tighter tabular-nums text-content-primary">-</p>
+        </div>
+        <div class="card p-6 opacity-0 animate-fade-in-up hover:border-afa-brand transition-colors cursor-pointer"
+            style="animation-delay: 0.2s;"
+            onclick="AFAAdmin.NavigationModule.switchView('sso')">
+            <p class="text-content-muted text-xs font-bold uppercase tracking-wider mb-2">ASOs Vencidos</p>
+            <p id="kpi-asos-vencidos"
+                class="text-4xl font-black tracking-tighter tabular-nums text-red-500">-</p>
+        </div>
+        <div class="card p-6 opacity-0 animate-fade-in-up hover:border-afa-brand transition-colors cursor-pointer"
+            style="animation-delay: 0.3s;" onclick="AFAAdmin.NavigationModule.switchView('fechamentos')">
+            <p class="text-content-muted text-xs font-bold uppercase tracking-wider mb-2">Erros eSocial</p>
+            <p id="kpi-esocial-erros"
+                class="text-4xl font-black tracking-tighter tabular-nums text-red-500">-</p>
+        </div>
+    </div>
+
+    <div class="card p-6 border-t-4 border-t-red-500">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-red-500 flex items-center gap-2">
+                <i class="ph ph-warning-circle"></i> Fila Prioritária
+            </h3>
+            <div class="flex items-center gap-3">
+                <span class="text-[10px] text-content-muted" id="fila-total-empresas"></span>
+                <button onclick="AFAAdmin.DashboardModule.refresh()"
+                    class="text-[10px] uppercase font-bold text-afa-brand hover:underline flex items-center gap-1">
+                    <i class="ph ph-arrow-clockwise"></i> Atualizar
+                </button>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-4" id="fila-filtros">
+            <button data-filtro="todas" class="fila-filtro-btn text-[10px] font-bold px-3 py-1.5 rounded-full border transition-colors cursor-pointer bg-afa-brand text-white border-afa-brand">Todas</button>
+            <button data-filtro="aso" class="fila-filtro-btn text-[10px] font-bold px-3 py-1.5 rounded-full border border-surface-border text-content-muted hover:border-red-500 hover:text-red-500 transition-colors cursor-pointer">ASO</button>
+            <button data-filtro="esocial" class="fila-filtro-btn text-[10px] font-bold px-3 py-1.5 rounded-full border border-surface-border text-content-muted hover:border-orange-500 hover:text-orange-500 transition-colors cursor-pointer">eSocial</button>
+            <button data-filtro="documento" class="fila-filtro-btn text-[10px] font-bold px-3 py-1.5 rounded-full border border-surface-border text-content-muted hover:border-yellow-500 hover:text-yellow-500 transition-colors cursor-pointer">Documentos</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="fila-colunas-grid">
+            <div class="fila-coluna" data-tipo="aso">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-red-500">ASO Vencido</h4>
+                    <span class="text-[10px] font-bold text-content-muted ml-auto" id="fila-count-aso">0</span>
+                </div>
+                <div id="fila-lista-aso" class="space-y-1.5 min-h-[60px]">
+                    <div class="text-[10px] text-content-muted text-center py-4">Nenhum ASO vencido</div>
+                </div>
+            </div>
+
+            <div class="fila-coluna" data-tipo="esocial">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-orange-500">Erro eSocial</h4>
+                    <span class="text-[10px] font-bold text-content-muted ml-auto" id="fila-count-esocial">0</span>
+                </div>
+                <div id="fila-lista-esocial" class="space-y-1.5 min-h-[60px]">
+                    <div class="text-[10px] text-content-muted text-center py-4">Nenhum erro eSocial</div>
+                </div>
+            </div>
+
+            <div class="fila-coluna" data-tipo="documento">
+                <div class="flex items-center gap-2 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-yellow-500"></span>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-yellow-500">Documentos Faltando</h4>
+                    <span class="text-[10px] font-bold text-content-muted ml-auto" id="fila-count-documento">0</span>
+                </div>
+                <div id="fila-lista-documento" class="space-y-1.5 min-h-[60px]">
+                    <div class="text-[10px] text-content-muted text-center py-4">Nenhum documento faltando</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-4 flex items-center justify-between">
+            <div>
+                <p class="text-content-muted text-xs font-bold uppercase tracking-wider">Empresas com Pendência</p>
+                <p id="kpi-empresas-com-pendencia" class="text-2xl font-black text-orange-500">-</p>
+            </div>
+            <i class="ph ph-warning text-orange-500 text-2xl"></i>
+        </div>
+        <div class="card p-4 flex items-center justify-between">
+            <div>
+                <p class="text-content-muted text-xs font-bold uppercase tracking-wider">Admissões este mês</p>
+                <p id="kpi-admissoes" class="text-2xl font-black text-green-500">-</p>
+            </div>
+            <i class="ph ph-user-plus text-green-500 text-2xl"></i>
+        </div>
+        <div class="card p-4 flex items-center justify-between bg-red-500/5 border border-red-500/20">
+            <div>
+                <p class="text-red-500 text-xs font-bold uppercase tracking-wider">Demissões este mês</p>
+                <p id="kpi-demissoes" class="text-2xl font-black text-red-500">-</p>
+            </div>
+            <i class="ph ph-user-minus text-red-500 text-2xl"></i>
+        </div>
+    </div>
+</section>

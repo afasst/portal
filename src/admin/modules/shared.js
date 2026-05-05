@@ -96,26 +96,37 @@ AFAAdmin.lerArquivoSeguro = async function(file) {
 // Carregamento de Filtros (Shared)
 // --------------------------------------------
 AFAAdmin.carregarFiltros = async function() {
-    const [{ data: parceiros }, { data: empresas }] = await Promise.all([
-        window.supabase.from('parceiros').select('id, nome').order('nome'),
-        window.supabase.from('empresas').select('id, nome_fantasia').order('nome_fantasia')
-    ]);
-    
-    const optsParceiros = '<option value="">Todos os Parceiros</option>' + 
-        (parceiros || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
-    
-    ['filtro-empresa-parceiro', 'filtro-contato-parceiro', 'filtro-fecho-parceiro'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = optsParceiros;
-    });
-    
-    const optsEmpresas = '<option value="">Todas as Empresas</option>' + 
-        (empresas || []).map(e => `<option value="${e.id}">${e.nome_fantasia}</option>`).join('');
-    
-    ['filtro-trab-empresa'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.innerHTML = optsEmpresas;
-    });
+    console.log('[AFAAdmin] Carregando filtros globais...');
+    try {
+        const [{ data: parceiros, error: pErr }, { data: empresas, error: eErr }] = await Promise.all([
+            window.supabase.from('parceiros').select('id, nome').order('nome'),
+            window.supabase.from('empresas').select('id, nome_fantasia').order('nome_fantasia')
+        ]);
+        
+        if (pErr) throw pErr;
+        if (eErr) throw eErr;
+        
+        const optsParceiros = '<option value="">Todos os Parceiros</option>' + 
+            (parceiros || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+        
+        ['filtro-empresa-parceiro', 'filtro-contato-parceiro', 'filtro-fecho-parceiro', 'filtro-sso-parceiro', 'filtro-enc-parceiro'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = optsParceiros;
+        });
+        
+        const optsEmpresas = '<option value="">Todas as Empresas</option>' + 
+            (empresas || []).map(e => `<option value="${e.id}">${e.nome_fantasia}</option>`).join('');
+        
+        ['filtro-trab-empresa', 'filtro-pcmso-empresa', 'filtro-sso-empresa', 'filtro-enc-empresa', 'filtro-pgr-empresa', 'filtro-contato-empresa'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = optsEmpresas;
+        });
+
+        console.log('[AFAAdmin] Filtros carregados com sucesso');
+    } catch (error) {
+        console.error('[AFAAdmin] Erro ao carregar filtros:', error);
+        AFAAdmin.showToast('Erro ao carregar opções de filtro', 'error');
+    }
 };
 
 // --------------------------------------------

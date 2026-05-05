@@ -1,170 +1,200 @@
-// ============================================
-// MÓDULO FECHAMENTOS - Central de Fechamentos
-// AFA SST Portal - Admin Modular
-// ============================================
-
 if (!window.AFAAdmin) window.AFAAdmin = {};
 
 AFAAdmin.FechamentosModule = {
     initialized: false,
+    _page: 0,
+    _pageSize: 50,
+    _hasMore: false,
 
     init: function() {
+        this.carregarFiltroParceiros();
         this.filtrarFechamentos();
         this.initialized = true;
-        console.log('[FechamentosModule] Inicializado');
     },
 
     refresh: function() {
-        if (!this.initialized) {
-            this.init();
-        } else {
-            this.filtrarFechamentos();
+        this._page = 0;
+        if (!this.initialized) this.init();
+        else this.filtrarFechamentos();
+    },
+
+    carregarFiltroParceiros: async function() {
+        const select = document.getElementById('filtro-fecho-parceiro');
+        if (!select) return;
+        try {
+            const { data } = await window.supabase.from('parceiros').select('id, nome').order('nome');
+            if (data) {
+                select.innerHTML = '<option value="">Todos os Parceiros</option>' +
+                    data.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+            }
+        } catch (e) {
+            console.error('[Fechamentos] Erro ao carregar parceiros:', e);
         }
     },
 
     filtrarFechamentos: async function() {
         const container = document.getElementById('container-fechamentos');
-        if (container) container.innerHTML = '<div class="p-8 text-center text-afa-text">Carregando...</div>';
-        
+        if (!container) return;
+
+        this._page = 0;
+        container.innerHTML = '<div class="p-8 text-center text-content-muted text-sm">Carregando...</div>';
+
         const parId = document.getElementById('filtro-fecho-parceiro')?.value;
-        const nomeBusca = document.getElementById('filtro-fecho-busca')?.value?.toLowerCase() || '';
+        const nomeBusca = document.getElementById('filtro-fecho-busca')?.value?.trim() || '';
 
         try {
-            console.log('[Fechamentos] Carregando movimentações...');
-            
-            // Buscar movimentações sem join
-            const { data: movimentacoes, error } = await window.supabase
-                .from('movimentacoes_mensais')
-                .select('*')
-                .order('criado_em', { ascending: false });
+            const PAGE = 1000;
+            let allMov = [];
+            let start = 0;
+            while (true) {
+                let q = window.supabase
+                    .from('movimentacoes_mensais')
+                    .select('*, empresas:empresa_id(id, nome_fantasia, razao_social, cnpj, parceiro_id, parceiros:parceiro_id(nome))')
+                    .order('criado_em', { ascending: false })
+                    .range(start, start + PAGE - 1);
 
-            console.log('[Fechamentos] Resultado:', { count: movimentacoes?.length, error });
+                if (parId) {
+                    q = q.eq('empresas.parceiro_id', parId);
+                }
+
+                const { data: page, error } = await q;
+                if (error) throw error;
+                if (page) allMov = allMov.concat(page);
+                if (!page || page.length < PAGE) break;
+                start += PAGE;
+            }
+            const movimentacoes = allMov;
 
             if (error) {
-                console.error('[Fechamentos] Erro:', error);
-                if (container) container.innerHTML = `<div class="p-8 text-center text-red-500">Erro: ${error.message}</div>`;
+                container.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">Erro: ${error.message}</div>`;
                 return;
             }
-            
-            // Buscar empresas e parceiros para exibir nomes
-            const { data: empresas } = await window.supabase.from('empresas').select('id, nome_fantasia, cnpj, parceiro_id');
-            const { data: parceiros } = await window.supabase.from('parceiros').select('id, nome');
-            
-            const empresasMap = {};
-            const parceirosMap = {};
-            if (empresas) empresas.forEach(e => empresasMap[e.id] = e);
-            if (parceiros) parceiros.forEach(p => parceirosMap[p.id] = p.nome);
-            
-            // Adicionar dados relacionados
+
             let filtrados = (movimentacoes || []).map(m => {
-                const emp = empresasMap[m.empresa_id];
+                const emp = m.empresas || {};
                 return {
                     ...m,
-                    empresa_nome: emp?.nome_fantasia || '-',
-                    empresa_cnpj: emp?.cnpj || '',
-                    empresa_parceiro_nome: parceirosMap[emp?.parceiro_id] || '-',
-                    empresa_parceiro_id: emp?.parceiro_id
+                    empresa_nome: emp.nome_fantasia || emp.razao_social || '-',
+                    empresa_cnpj: emp.cnpj || '',
+                    empresa_parceiro_nome: emp.parceiros?.nome || '-'
                 };
             });
-            
-            if (parId) {
-                filtrados = filtrados.filter(m => m.empresa_parceiro_id === parId);
-            }
+
             if (nomeBusca) {
-                filtrados = filtrados.filter(m => 
-                    (m.empresa_nome || '').toLowerCase().includes(nomeBusca) ||
-                    (m.empresa_cnpj || '').includes(nomeBusca)
+                const q = nomeBusca.toLowerCase();
+                filtrados = filtrados.filter(m =>
+                    (m.empresa_nome || '').toLowerCase().includes(q) ||
+                    (m.empresa_cnpj || '').includes(q)
                 );
             }
 
-            if (container) {
-                if (filtrados.length > 0) {
-                    container.innerHTML = filtrados.map(m => this.renderFechamentoItem(m)).join('');
-                    this.atualizarBadgeFechamentos(filtrados.length);
-                } else {
-                    container.innerHTML = this.renderEmptyState();
-                    this.atualizarBadgeFechamentos(0);
-                }
-            }
+            this.renderizarLista(container, filtrados);
+            this.atualizarStats(filtrados);
+
         } catch (e) {
-            console.error('[Fechamentos] Exception:', e);
-            if (container) container.innerHTML = `<div class="p-8 text-center text-red-500">Erro: ${e.message}</div>`;
+            container.innerHTML = `<div class="p-8 text-center text-red-500 text-sm">Erro: ${e.message}</div>`;
         }
     },
 
-    renderFechamentoItem: function(m) {
+    renderizarLista: function(container, dados) {
+        if (dados.length === 0) {
+            container.innerHTML = '<div class="p-16 text-center text-content-muted"><i class="ph ph-tray text-4xl mb-3 opacity-20 block"></i>Nenhuma movimentação encontrada</div>';
+            return;
+        }
+
+        const pendentes = dados.filter(m => (m.status_afa || 'pendente').toLowerCase() === 'pendente');
+        const erros = dados.filter(m => (m.status_afa || '').toLowerCase() === 'erro');
+        const concluidos = dados.filter(m => (m.status_afa || '').toLowerCase() === 'concluido');
+        const outros = dados.filter(m => {
+            const s = (m.status_afa || '').toLowerCase();
+            return s !== 'pendente' && s !== 'erro' && s !== 'concluido';
+        });
+
+        let html = '';
+
+        if (pendentes.length > 0) {
+            html += `<div class="bg-surface-element/20 px-5 py-2 text-[10px] font-bold uppercase tracking-wider text-yellow-500 border-b border-surface-border/30">Pendentes (${pendentes.length})</div>`;
+            html += pendentes.map(m => this.renderItem(m)).join('');
+        }
+        if (erros.length > 0) {
+            html += `<div class="bg-surface-element/20 px-5 py-2 text-[10px] font-bold uppercase tracking-wider text-red-500 border-b border-surface-border/30">Erros (${erros.length})</div>`;
+            html += erros.map(m => this.renderItem(m)).join('');
+        }
+        if (outros.length > 0) {
+            html += `<div class="bg-surface-element/20 px-5 py-2 text-[10px] font-bold uppercase tracking-wider text-blue-500 border-b border-surface-border/30">Processando (${outros.length})</div>`;
+            html += outros.map(m => this.renderItem(m)).join('');
+        }
+        if (concluidos.length > 0) {
+            html += `<div class="bg-surface-element/20 px-5 py-2 text-[10px] font-bold uppercase tracking-wider text-emerald-500 border-b border-surface-border/30">Concluídos (${concluidos.length})</div>`;
+            html += concluidos.map(m => this.renderItem(m)).join('');
+        }
+
+        container.innerHTML = html;
+    },
+
+    renderItem: function(m) {
         const statusInfo = this.getStatusInfo(m.status_afa);
-        
-        return `<div class="p-5 border-b border-afa-border hover:bg-white/[0.02] transition-colors group cursor-pointer" onclick="AFAAdmin.FechamentosModule.abrirDetalhesFechamento('${m.id}')">
-            <div class="flex justify-between items-start">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded bg-white/5 flex items-center justify-center text-afa-text">
-                        <i class="ph ph-files text-xl"></i>
-                    </div>
-                    <div>
-                        <p class="text-white font-bold text-sm">${m.empresa_nome || 'Empresa S/N'}</p>
-                        <p class="text-afa-text text-[10px] font-mono mt-0.5">
-                            <i class="ph ph-identification-card"></i> ${m.empresa_cnpj || ''}
-                        </p>
-                        <p class="text-afa-text text-[10px] mt-1">
-                            <i class="ph ph-calendar-blank"></i> Ref: ${this.formatDate(m.mes_referencia)} • Tipo: ${m.tipo_envio}
-                        </p>
-                    </div>
+        const dataRef = m.mes_referencia ? new Date(m.mes_referencia).toLocaleDateString('pt-BR') : '-';
+
+        return `<div class="flex items-center justify-between p-4 border-b border-surface-border/30 hover:bg-surface-element/20 transition-colors group cursor-pointer last:border-b-0"
+                    onclick="AFAAdmin.FechamentosModule.abrirDetalhesFechamento('${m.id}')">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+                <span class="w-9 h-9 rounded-lg bg-surface-element flex items-center justify-center text-content-muted shrink-0">
+                    <i class="ph ph-files text-lg"></i>
+                </span>
+                <div class="min-w-0">
+                    <p class="text-sm font-bold text-content-primary truncate">${m.empresa_nome}</p>
+                    <p class="text-[10px] text-content-muted mt-0.5 flex flex-wrap gap-x-3">
+                        <span><i class="ph ph-calendar-blank mr-0.5"></i>Ref: ${dataRef}</span>
+                        <span><i class="ph ph-swap mr-0.5"></i>${m.tipo_envio || '-'}</span>
+                        ${m.empresa_cnpj ? `<span class="font-mono"><i class="ph ph-identification-card mr-0.5"></i>${m.empresa_cnpj}</span>` : ''}
+                    </p>
                 </div>
-                <div class="flex flex-col items-end gap-2">
-                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${statusInfo.class}">
-                        <span class="w-1.5 h-1.5 rounded-full ${statusInfo.dot}"></span>${statusInfo.label}
-                    </span>
-                    <button class="text-[10px] font-bold text-afa-text hover:text-white flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <i class="ph ph-download-simple"></i> BAIXAR
-                    </button>
-                </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold ${statusInfo.class}">
+                    <span class="w-1.5 h-1.5 rounded-full ${statusInfo.dot}"></span>${statusInfo.label}
+                </span>
+                <i class="ph ph-caret-right text-content-muted text-sm group-hover:text-afa-brand transition-colors"></i>
             </div>
         </div>`;
     },
 
+    atualizarStats: function(dados) {
+        const pendentes = dados.filter(m => (m.status_afa || 'pendente').toLowerCase() === 'pendente').length;
+        const concluidos = dados.filter(m => (m.status_afa || '').toLowerCase() === 'concluido').length;
+        const erros = dados.filter(m => (m.status_afa || '').toLowerCase() === 'erro').length;
+
+        this.setText('fecho-stat-pendentes', pendentes);
+        this.setText('fecho-stat-concluidos', concluidos);
+        this.setText('fecho-stat-erros', erros);
+    },
+
+    setText: function(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val ?? 0;
+    },
+
     renderEmptyState: function() {
-        return `<div class="p-16 text-center text-afa-text">
-            <i class="ph ph-tray text-4xl mb-3 opacity-20"></i>
-            <br>Nenhuma movimentação encontrada
-        </div>`;
+        return '<div class="p-16 text-center text-content-muted"><i class="ph ph-tray text-4xl mb-3 opacity-20 block"></i>Nenhuma movimentação encontrada</div>';
     },
 
     getStatusInfo: function(status) {
         const st = (status || 'pendente').toLowerCase();
-        const statuses = {
+        const map = {
             pendente: { label: 'Pendente', class: 'bg-yellow-500/10 text-yellow-500 border border-yellow-500/20', dot: 'bg-yellow-500' },
             processando: { label: 'Processando', class: 'bg-blue-500/10 text-blue-500 border border-blue-500/20', dot: 'bg-blue-500' },
-            concluido: { label: 'Concluído', class: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20', dot: 'bg-emerald-400' },
+            concluido: { label: 'Concluído', class: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20', dot: 'bg-emerald-500' },
             erro: { label: 'Erro', class: 'bg-red-500/10 text-red-500 border border-red-500/20', dot: 'bg-red-500' }
         };
-        return statuses[st] || statuses.pendente;
-    },
-
-    formatDate: function(dateStr) {
-        if (!dateStr) return '';
-        return new Date(dateStr).toLocaleDateString('pt-BR');
-    },
-
-    atualizarBadgeFechamentos: function(count) {
-        const badge = document.getElementById('badge-fechamentos');
-        if (badge) {
-            if (count > 0) {
-                badge.textContent = count > 99 ? '99+' : count;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
-        }
+        return map[st] || map.pendente;
     },
 
     abrirDetalhesFechamento: async function(id) {
         try {
-            console.log('[Fechamentos] Abrindo detalhes para:', id);
-            
             const { data: m, error } = await window.supabase
                 .from('movimentacoes_mensais')
-                .select('*')
+                .select('*, empresas:empresa_id(nome_fantasia, razao_social)')
                 .eq('id', id)
                 .single();
 
@@ -172,100 +202,99 @@ AFAAdmin.FechamentosModule = {
 
             const dados = m.dados_extraidos || {};
             const isPendente = m.status_afa === 'pendente';
+            const empNome = m.empresas?.nome_fantasia || m.empresas?.razao_social || 'Empresa';
+            const statusInfo = this.getStatusInfo(m.status_afa);
 
             const modalHtml = `
                 <div id="modal-revisao" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
-                    <div class="card w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border-afa-brand/20">
-                        <div class="p-6 border-b border-afa-border flex justify-between items-center bg-surface-card">
+                    <div class="card w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                        <div class="p-5 border-b border-surface-border flex justify-between items-center bg-surface-card">
                             <div>
-                                <h3 class="text-lg font-bold">Revisão eSocial - Evento ${m.id.substring(0,8)}</h3>
-                                <p class="text-[10px] text-afa-text uppercase font-bold tracking-widest mt-1">
-                                    Status: <span class="${isPendente ? 'text-yellow-500' : 'text-emerald-500'}">${m.status_afa.toUpperCase()}</span>
-                                </p>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h3 class="text-base font-bold">${empNome}</h3>
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusInfo.class}">
+                                        <span class="w-1.5 h-1.5 rounded-full ${statusInfo.dot}"></span>${statusInfo.label}
+                                    </span>
+                                </div>
+                                <p class="text-[10px] text-content-muted font-mono">Evento ${m.id.substring(0,8)} · ${m.tipo_envio || '-'} · Ref: ${this.formatDate(m.mes_referencia)}</p>
                             </div>
-                            <button onclick="window.fecharModal()" class="w-10 h-10 rounded-full hover:bg-white/10 flex items-center justify-center transition-colors">
-                                <i class="ph ph-x text-xl"></i>
+                            <button onclick="window.fecharModal()" class="w-8 h-8 rounded-full hover:bg-surface-element flex items-center justify-center transition-colors">
+                                <i class="ph ph-x text-lg"></i>
                             </button>
                         </div>
 
-                        <div class="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 bg-surface-base">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <!-- LADO ESQUERDO: DADOS PROCESSADOS -->
-                                <div class="space-y-6">
-                                    <h4 class="text-xs font-black text-afa-text uppercase border-b border-afa-border pb-2">Dados da Triagem (Confirmados pelo Cliente)</h4>
-                                    
-                                    <div class="grid grid-cols-1 gap-4">
-                                        <div class="space-y-1">
-                                            <label class="text-[10px] font-bold text-afa-text uppercase">Nome Completo</label>
-                                            <p class="text-sm font-medium p-3 bg-white/5 rounded border border-white/10">${dados.nome || dados.nome_completo || 'N/A'}</p>
+                        <div class="flex-1 overflow-y-auto p-5 md:p-6 space-y-6 bg-surface-base">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="space-y-4">
+                                    <h4 class="text-[10px] font-black text-content-muted uppercase tracking-wider border-b border-surface-border pb-2">Dados da Triagem</h4>
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Nome</label>
+                                            <p class="text-sm font-medium p-2.5 bg-surface-element/50 rounded-lg border border-surface-border/50">${dados.nome || dados.nome_completo || 'N/A'}</p>
                                         </div>
-                                        <div class="grid grid-cols-2 gap-4">
-                                            <div class="space-y-1">
-                                                <label class="text-[10px] font-bold text-afa-text uppercase">CPF</label>
-                                                <p class="text-sm font-medium p-3 bg-white/5 rounded border border-white/10">${dados.cpf || 'N/A'}</p>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">CPF</label>
+                                                <p class="text-sm font-medium p-2.5 bg-surface-element/50 rounded-lg border border-surface-border/50">${dados.cpf || 'N/A'}</p>
                                             </div>
-                                            <div class="space-y-1">
-                                                <label class="text-[10px] font-bold text-afa-text uppercase">Ação</label>
-                                                <p class="text-sm font-medium p-3 bg-white/5 rounded border border-white/10 uppercase">${m.tipo_envio || 'N/A'}</p>
+                                            <div>
+                                                <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Ação</label>
+                                                <p class="text-sm font-medium p-2.5 bg-surface-element/50 rounded-lg border border-surface-border/50 uppercase">${m.tipo_envio || 'N/A'}</p>
                                             </div>
                                         </div>
-                                        <div class="grid grid-cols-2 gap-4">
-                                            <div class="space-y-1">
-                                                <label class="text-[10px] font-bold text-afa-text uppercase">Cargo/Função</label>
-                                                <p class="text-sm font-medium p-3 bg-white/5 rounded border border-white/10">${dados.cargo || 'N/A'}</p>
+                                        <div class="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Cargo</label>
+                                                <p class="text-sm font-medium p-2.5 bg-surface-element/50 rounded-lg border border-surface-border/50">${dados.cargo || 'N/A'}</p>
                                             </div>
-                                            <div class="space-y-1">
-                                                <label class="text-[10px] font-bold text-afa-text uppercase">Data Mov.</label>
-                                                <p class="text-sm font-medium p-3 bg-white/5 rounded border border-white/10">${dados.data_admissao || dados.data_demissao || dados.data || 'N/A'}</p>
+                                            <div>
+                                                <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Data Mov.</label>
+                                                <p class="text-sm font-medium p-2.5 bg-surface-element/50 rounded-lg border border-surface-border/50">${dados.data_admissao || dados.data_demissao || dados.data || 'N/A'}</p>
                                             </div>
                                         </div>
-
                                         ${m.arquivo_url ? `
-                                            <div class="pt-4">
-                                                <a href="${m.arquivo_url}" target="_blank" class="flex items-center gap-2 text-xs font-bold text-afa-brand hover:text-afa-brand-hover transition-colors">
-                                                    <i class="ph ph-file-pdf text-xl"></i> VISUALIZAR DOCUMENTO ORIGINAL
-                                                </a>
-                                            </div>
-                                        ` : ''}
+                                        <div class="pt-2">
+                                            <a href="${m.arquivo_url}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-bold text-afa-brand hover:underline">
+                                                <i class="ph ph-file-pdf"></i> Visualizar documento original
+                                            </a>
+                                        </div>` : ''}
                                     </div>
                                 </div>
 
-                                <!-- LADO DIREITO: FEEDBACK ESOCIAL -->
-                                <div class="space-y-6">
-                                    <h4 class="text-xs font-black text-afa-text uppercase border-b border-afa-border pb-2">Retorno do Governo (eSocial)</h4>
-                                    
-                                    <div class="space-y-4">
-                                        <div class="space-y-1">
-                                            <label class="text-[10px] font-bold text-afa-text uppercase">Número do Protocolo</label>
-                                            <input type="text" id="rev-protocolo" value="${m.protocolo_envio || ''}" 
-                                                class="input-field w-full px-4 py-3 rounded text-sm" placeholder="Ex: 1.23456.789..." ${!isPendente ? 'disabled' : ''}>
+                                <div class="space-y-4">
+                                    <h4 class="text-[10px] font-black text-content-muted uppercase tracking-wider border-b border-surface-border pb-2">Retorno eSocial</h4>
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Protocolo</label>
+                                            <input type="text" id="rev-protocolo" value="${m.protocolo_envio || ''}"
+                                                class="input-field w-full px-3 py-2.5 rounded-lg text-sm" placeholder="Ex: 1.23456.789..." ${!isPendente ? 'disabled' : ''}>
                                         </div>
-                                        <div class="space-y-1">
-                                            <label class="text-[10px] font-bold text-afa-text uppercase">Número do Recibo</label>
-                                            <input type="text" id="rev-recibo" value="${m.recibo_esocial || ''}" 
-                                                class="input-field w-full px-4 py-3 rounded text-sm" placeholder="Ex: 1.22222.000000..." ${!isPendente ? 'disabled' : ''}>
+                                        <div>
+                                            <label class="text-[9px] font-bold text-content-muted uppercase block mb-1">Recibo</label>
+                                            <input type="text" id="rev-recibo" value="${m.recibo_esocial || ''}"
+                                                class="input-field w-full px-3 py-2.5 rounded-lg text-sm" placeholder="Ex: 1.22222.000000..." ${!isPendente ? 'disabled' : ''}>
                                         </div>
-                                        
-                                        <div class="pt-4 p-4 rounded-lg bg-afa-brand/5 border border-afa-brand/10 space-y-3">
-                                            <p class="text-[10px] font-bold text-afa-brand uppercase tracking-widest"><i class="ph ph-info mr-1"></i> Auditoria de Governança</p>
-                                            <p class="text-[11px] text-afa-text leading-relaxed">
-                                                Ao inserir o recibo e clicar em "Efetivar", os dados ficam disponíveis para o Cliente e para o Parceiro, garantindo a conformidade da Blindagem SST.
+                                        ${isPendente ? `
+                                        <div class="p-3 rounded-lg bg-afa-brand/5 border border-afa-brand/10">
+                                            <p class="text-[10px] text-content-muted leading-relaxed">
+                                                <i class="ph ph-info text-afa-brand mr-1"></i>
+                                                Ao inserir o recibo e efetivar, os dados ficam disponíveis para o Cliente e Parceiro.
                                             </p>
-                                        </div>
+                                        </div>` : ''}
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="p-6 border-t border-afa-border bg-surface-card flex justify-end gap-3">
-                            <button onclick="window.fecharModal()" class="px-6 py-2.5 text-xs font-bold text-afa-text hover:text-white transition-colors uppercase">Cancelar</button>
+                        <div class="p-4 border-t border-surface-border bg-surface-card flex justify-end gap-2">
+                            <button onclick="window.fecharModal()" class="px-5 py-2 text-xs font-bold text-content-muted hover:text-content-primary transition-colors uppercase">Fechar</button>
                             ${isPendente ? `
-                                <button onclick="AFAAdmin.FechamentosModule.efetivarEnvio('${m.id}')" class="px-8 py-2.5 bg-afa-brand text-white text-xs font-bold rounded-lg hover:bg-afa-brand-hover transition-all shadow-lg shadow-afa-brand/20 uppercase tracking-wider">
-                                    Efetivar Envio eSocial
+                                <button onclick="AFAAdmin.FechamentosModule.efetivarEnvio('${m.id}')" class="px-6 py-2 bg-afa-brand text-white text-xs font-bold rounded-lg hover:bg-afa-brand-hover transition-all uppercase">
+                                    <i class="ph ph-check"></i> Efetivar Envio
                                 </button>
                             ` : `
-                                <button disabled class="px-8 py-2.5 bg-emerald-500/50 text-white text-xs font-bold rounded-lg cursor-not-allowed uppercase">
-                                    <i class="ph ph-check-circle mr-1"></i> Já Efetivado
+                                <button disabled class="px-6 py-2 bg-emerald-500/30 text-white/60 text-xs font-bold rounded-lg cursor-not-allowed uppercase">
+                                    <i class="ph ph-check-circle"></i> Efetivado
                                 </button>
                             `}
                         </div>
@@ -277,19 +306,19 @@ AFAAdmin.FechamentosModule = {
 
         } catch (e) {
             console.error('[Fechamentos] Erro ao abrir modal:', e);
-            AFAAdmin.showToast('Erro ao abrir detalhes', 'error');
+            AFAAdmin.showToast('Erro ao carregar detalhes', 'error');
         }
     },
 
     efetivarEnvio: async function(id) {
-        const protocolo = document.getElementById('rev-protocolo').value;
-        const recibo = document.getElementById('rev-recibo').value;
+        const protocolo = document.getElementById('rev-protocolo')?.value || '';
+        const recibo = document.getElementById('rev-recibo')?.value || '';
 
-        if (!recibo) return AFAAdmin.showToast('O número do recibo é obrigatório para efetivar.', 'error');
+        if (!recibo) return AFAAdmin.showToast('O número do recibo é obrigatório.', 'error');
 
         try {
             AFAAdmin.showToast('Efetivando...', 'info');
-            
+
             const { error } = await window.supabase
                 .from('movimentacoes_mensais')
                 .update({
@@ -305,18 +334,15 @@ AFAAdmin.FechamentosModule = {
             AFAAdmin.showToast('Evento efetivado com sucesso!', 'success');
             window.fecharModal();
             this.filtrarFechamentos();
-            
-            // Tentar atualizar KPI se estiver na view dashboard
             if (window.AFAAdmin.DashboardModule) AFAAdmin.DashboardModule.refresh();
 
         } catch (e) {
-            console.error('[Fechamentos] Erro ao efetivar:', e);
-            AFAAdmin.showToast('Erro ao salvar no banco: ' + e.message, 'error');
+            AFAAdmin.showToast('Erro ao efetivar: ' + e.message, 'error');
         }
-    }
-};
+    },
 
-// Global wrapper
-window.filtrarFechamentos = function() {
-    if (AFAAdmin.FechamentosModule) AFAAdmin.FechamentosModule.filtrarFechamentos();
+    formatDate: function(dateStr) {
+        if (!dateStr) return '';
+        return new Date(dateStr).toLocaleDateString('pt-BR');
+    }
 };

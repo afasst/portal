@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "supabase": {
+      "type": "remote",
+      "url": "https://rybazealwnwgqmuhfohn.supabase.co/mcp/v1",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ5YmF6ZWFsd253Z3FtdWhmb2huIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ1MjA3MjYsImV4cCI6MjA5MDA5NjcyNn0.JYFAA-SUqfeLracLikZmXi03uGlIOwDyfrR3Q3T6QDI"
+      }
+    }
+  }
+}

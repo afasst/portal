@@ -18,7 +18,7 @@ export async function carregarHistoricoSincronizacao() {
             .from('movimentacoes_mensais')
             .select('*')
             .eq('empresa_id', empresaLogada.id)
-            .order('created_at', { ascending: false })
+            .order('criado_em', { ascending: false })
             .limit(10);
 
         if (error) throw error;
@@ -49,7 +49,7 @@ export async function carregarHistoricoSincronizacao() {
                         </div>
                         <div>
                             <p class="text-xs font-bold uppercase tracking-tighter">${labelTipo}</p>
-                            <p class="text-[10px] text-content-muted uppercase font-bold tracking-widest">${new Date(m.created_at).toLocaleDateString()} às ${new Date(m.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                            <p class="text-[10px] text-content-muted uppercase font-bold tracking-widest">${new Date(m.criado_em || m.created_at).toLocaleDateString()} às ${new Date(m.criado_em || m.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-4">
@@ -122,7 +122,8 @@ export async function confirmarFechamento(tipo, arquivoUrl) {
         tipo_envio: tipo,
         arquivo_url: arquivoUrl || null,
         status_afa: 'pendente',
-        dados_extraidos: null
+        dados_extraidos: null,
+        mes_referencia: new Date().toISOString().slice(0, 10)
     });
     if(!error) {
         carregarHistoricoSincronizacao();
@@ -137,7 +138,8 @@ export async function declararSemAlteracao() {
         tipo_envio: 'sem_alteracao',
         arquivo_url: null,
         status_afa: 'concluido',
-        dados_extraidos: { declaracao: 'sem movimentacao no periodo' }
+        dados_extraidos: { declaracao: 'sem movimentacao no periodo' },
+        mes_referencia: new Date().toISOString().slice(0, 10)
     });
     if(!error) {
         alert('Declaração enviada com sucesso!');

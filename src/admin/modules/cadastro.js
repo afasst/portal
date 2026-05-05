@@ -813,7 +813,7 @@ AFAAdmin.CadastroModule = {
     // --------------------------------------------
     // MODAIS (Professional Edition)
     // --------------------------------------------
-    abrirModalEmpresa: async function(id) {
+abrirModalEmpresa: async function(id) {
         const { data: parceiros } = await window.supabase.from('parceiros').select('id, nome, categoria').order('nome');
         
         let emp = null;
@@ -821,6 +821,159 @@ AFAAdmin.CadastroModule = {
             const result = await window.supabase.from('empresas').select('*').eq('id', id).single();
             emp = result.data;
         }
+        
+        const isNovo = !id;
+        const titulo = isNovo ? 'Nova Empresa Cliente' : 'Editar Empresa Cliente';
+        const botaoSalvar = isNovo ? 'Cadastrar Cliente' : 'Salvar Alterações';
+        
+        const modal = this.criarModal('modal-empresa', `
+            <div class="bg-[#0a0a0a] border border-white/10 rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.8)] flex flex-col scale-95 transition-all duration-500 opacity-0 transform-gpu" onclick="event.stopPropagation()">
+                <!-- Header Premium com Gradiente Sutil -->
+                <div class="p-8 border-b border-white/5 flex justify-between items-center bg-gradient-to-br from-afa-brand/10 via-transparent to-transparent relative overflow-hidden">
+                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(var(--afa-brand-rgb),0.05),transparent)] pointer-events-none"></div>
+                    <div class="flex items-center gap-5 relative z-10">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-afa-brand/20 to-afa-brand/5 flex items-center justify-center text-afa-brand border border-afa-brand/30 shadow-lg shadow-afa-brand/10">
+                            <i class="ph-duotone ph-buildings text-4xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-black text-white leading-tight tracking-tight">${titulo}</h3>
+                            <p class="text-[10px] text-afa-brand/60 uppercase tracking-[0.3em] font-black mt-1">SST COMMAND CENTER • GOVERNANÇA</p>
+                        </div>
+                    </div>
+                    <button onclick="fecharModal()" class="w-12 h-12 rounded-2xl hover:bg-white/5 flex items-center justify-center text-gray-500 hover:text-white transition-all border border-transparent hover:border-white/10">
+                        <i class="ph ph-x text-2xl"></i>
+                    </button>
+                </div>
+
+                <div class="p-10 overflow-y-auto space-y-10 hide-scroll flex-1 bg-[#0a0a0a]">
+                    <!-- Seção 1: Identificação -->
+                    <section class="space-y-6">
+                        <div class="flex items-center gap-3 text-afa-brand/80">
+                            <div class="w-1 h-4 bg-afa-brand rounded-full"></div>
+                            <span class="text-[11px] font-black uppercase tracking-[0.25em]">Identificação Corporativa</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-bold text-gray-500 uppercase ml-1 flex items-center gap-1.5">
+                                    <i class="ph ph-tag"></i> Nome Fantasia
+                                </label>
+                                <input type="text" id="modal-emp-nome" value="${emp?.nome_fantasia || ''}" placeholder="Nome comercial..." class="w-full bg-white/[0.03] border border-white/10 px-5 py-4 rounded-2xl text-white text-sm focus:border-afa-brand focus:ring-4 focus:ring-afa-brand/10 outline-none transition-all placeholder:text-gray-700">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-bold text-gray-500 uppercase ml-1 flex items-center gap-1.5">
+                                    <i class="ph ph-article"></i> Razão Social
+                                </label>
+                                <input type="text" id="modal-emp-razao" value="${emp?.razao_social || ''}" placeholder="Nome jurídico completo..." class="w-full bg-white/[0.03] border border-white/10 px-5 py-4 rounded-2xl text-white text-sm focus:border-afa-brand focus:ring-4 focus:ring-afa-brand/10 outline-none transition-all placeholder:text-gray-700">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-bold text-gray-500 uppercase ml-1 flex items-center gap-1.5">
+                                    <i class="ph ph-barcode"></i> CNPJ
+                                </label>
+                                <input type="text" id="modal-emp-cnpj" value="${emp?.cnpj || ''}" placeholder="00.000.000/0000-00" class="w-full bg-white/[0.03] border border-white/10 px-5 py-4 rounded-2xl text-white text-sm font-mono focus:border-afa-brand outline-none transition-all placeholder:text-gray-700">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-bold text-gray-500 uppercase ml-1 flex items-center gap-1.5">
+                                    <i class="ph ph-chart-pie-slice"></i> Ramo de Atividade
+                                </label>
+                                <input type="text" id="modal-emp-ramo" value="${emp?.ramo_atividade || ''}" placeholder="Ex: Construção Civil, TI..." class="w-full bg-white/[0.03] border border-white/10 px-5 py-4 rounded-2xl text-white text-sm focus:border-afa-brand outline-none transition-all placeholder:text-gray-700">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Seção 2: Amarração de Governança (Destaque) -->
+                    <section class="p-8 rounded-[2.5rem] bg-gradient-to-br from-afa-brand/[0.08] to-transparent border border-afa-brand/20 shadow-inner relative group">
+                        <div class="absolute top-0 right-0 p-6 opacity-20 group-hover:opacity-40 transition-opacity">
+                            <i class="ph ph-handshake text-5xl text-afa-brand"></i>
+                        </div>
+                        <div class="flex items-center justify-between mb-6">
+                            <div class="flex items-center gap-3 text-afa-brand">
+                                <i class="ph-duotone ph-link text-2xl"></i>
+                                <span class="text-[12px] font-black uppercase tracking-[0.2em]">Vínculo de Parceria</span>
+                            </div>
+                            ${emp?.parceiro_id ? '<span class="px-3 py-1 bg-emerald-500/10 text-emerald-400 text-[10px] font-black rounded-full uppercase border border-emerald-500/20 shadow-sm shadow-emerald-500/10">Origem Parceiro</span>' : '<span class="px-3 py-1 bg-afa-brand/10 text-afa-brand text-[10px] font-black rounded-full uppercase border border-afa-brand/20 shadow-sm shadow-afa-brand/10">Venda Direta AFA</span>'}
+                        </div>
+                        <div class="space-y-3">
+                            <label class="text-[10px] font-bold text-gray-400 uppercase ml-1 flex items-center gap-1.5">
+                                <i class="ph ph-users-three"></i> Selecione o Parceiro Responsável
+                            </label>
+                            <div class="relative">
+                                <select id="modal-emp-parceiro" class="w-full bg-black/40 border border-white/10 px-5 py-4 rounded-2xl text-white text-sm focus:border-afa-brand focus:ring-4 focus:ring-afa-brand/10 outline-none cursor-pointer appearance-none">
+                                    <option value="">-- Atendimento Direto (Sem Parceria) --</option>
+                                    ${parceiros?.map(p => `<option value="${p.id}" ${p.id === emp?.parceiro_id ? 'selected' : ''}>${p.nome} (${p.categoria || 'Parceiro'})</option>`).join('') || ''}
+                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-afa-brand">
+                                    <i class="ph ph-caret-down font-bold"></i>
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-gray-600 font-medium mt-3 px-1 leading-relaxed">
+                                <i class="ph ph-info mr-1"></i> A vinculação define quem receberá os alertas de conformidade e terá visibilidade sobre os documentos deste cliente.
+                            </p>
+                        </div>
+                    </section>
+
+                    <!-- Seção 3: Comunicação e Operacional -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                        <section class="space-y-6">
+                            <div class="flex items-center gap-3 text-afa-brand/80">
+                                <div class="w-1 h-4 bg-afa-brand rounded-full"></div>
+                                <span class="text-[11px] font-black uppercase tracking-[0.25em]">Comunicação RH</span>
+                            </div>
+                            <div class="space-y-5">
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-bold text-gray-500 uppercase ml-1">Email de Contato</label>
+                                    <input type="email" id="modal-emp-email" value="${emp?.email || ''}" placeholder="rh@empresa.com.br" class="w-full bg-white/5 border border-white/10 px-5 py-4 rounded-2xl text-white text-sm outline-none focus:border-afa-brand transition-all">
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-bold text-gray-500 uppercase ml-1">Telefone Principal</label>
+                                    <input type="text" id="modal-emp-tel" value="${emp?.telefone || ''}" placeholder="(00) 00000-0000" class="w-full bg-white/5 border border-white/10 px-5 py-4 rounded-2xl text-white text-sm outline-none focus:border-afa-brand transition-all">
+                                </div>
+                            </div>
+                        </section>
+                        <section class="space-y-6">
+                            <div class="flex items-center gap-3 text-afa-brand/80">
+                                <div class="w-1 h-4 bg-afa-brand rounded-full"></div>
+                                <span class="text-[11px] font-black uppercase tracking-[0.25em]">Status Operacional</span>
+                            </div>
+                            <div class="space-y-5">
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-bold text-gray-500 uppercase ml-1">Status do Ciclo</label>
+                                    <div class="relative">
+                                        <select id="modal-emp-status" class="w-full bg-white/5 border border-white/10 px-5 py-4 rounded-2xl text-white text-sm outline-none focus:border-afa-brand appearance-none cursor-pointer">
+                                            <option value="ativo" ${!emp?.status || emp?.status === 'ativo' ? 'selected' : ''}>Ativo - Operando</option>
+                                            <option value="inativo" ${emp?.status === 'inativo' ? 'selected' : ''}>Inativo - Suspenso</option>
+                                            <option value="cancelado" ${emp?.status === 'cancelado' ? 'selected' : ''}>Cancelado - Offboard</option>
+                                        </select>
+                                        <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-afa-brand">
+                                            <i class="ph ph-caret-down font-bold"></i>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+                                    <p class="text-[10px] text-gray-500 leading-relaxed italic text-center">
+                                        "A blindagem jurídica do cliente depende da precisão destes dados. Revise antes de salvar."
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Footer Premium -->
+                <div class="p-10 border-t border-white/5 flex justify-end items-center gap-6 bg-black/40">
+                    <button onclick="fecharModal()" class="text-xs font-bold text-gray-500 hover:text-white transition-all px-6 py-2 uppercase tracking-widest">Descartar</button>
+                    <button onclick="AFAAdmin.CadastroModule.salvarEmpresa('${id || ''}')" class="px-8 py-4 bg-afa-brand rounded-2xl text-white text-xs font-black uppercase tracking-widest hover:shadow-[0_0_30px_rgba(var(--afa-brand-rgb),0.4)] hover:scale-[1.02] active:scale-95 transition-all">
+                        ${botaoSalvar}
+                    </button>
+                </div>
+            </div>
+        `);
+        document.body.appendChild(modal);
+        setTimeout(() => {
+            modal.classList.remove('opacity-0', 'scale-95');
+        }, 10);
+    }
         
         const isNovo = !id;
         const titulo = isNovo ? 'Nova Empresa Cliente' : 'Editar Empresa Cliente';

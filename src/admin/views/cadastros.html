@@ -1,0 +1,248 @@
+<div class="space-y-6">
+    <div class="flex gap-6 border-b border-surface-border pb-2 overflow-x-auto">
+        <button onclick="showTabCadastro('empresas', this)" class="sub-tab active text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Empresas</button>
+        <button onclick="showTabCadastro('trabalhadores', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Trabalhadores</button>
+        <button onclick="showTabCadastro('parceiros', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Parceiros</button>
+        <button onclick="showTabCadastro('contatos', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Contatos</button>
+        <button onclick="showTabCadastro('clinicas', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Clínicas</button>
+        <button onclick="showTabCadastro('profissionais', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Profissionais</button>
+        <button onclick="showTabCadastro('funcoes', this)" class="sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">Catálogo de Funções</button>
+    </div>
+
+    <div id="tab-empresas" class="space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-empresa-nome" placeholder="Buscar empresa ou CNPJ..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarEmpresas()"
+                onkeypress="if(event.key==='Enter')AFAAdmin.CadastroModule.filtrarEmpresas()">
+            <select id="filtro-empresa-parceiro" class="input-field px-4 py-2 rounded-lg text-sm" onchange="AFAAdmin.CadastroModule.filtrarEmpresas()">
+                <option value="">Todos os Parceiros</option>
+            </select>
+            <select id="filtro-empresa-status" class="input-field px-4 py-2 rounded-lg text-sm" onchange="AFAAdmin.CadastroModule.filtrarEmpresas()">
+                <option value="">Todos os Status</option>
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+            </select>
+            <label class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg cursor-pointer hover:opacity-80 transition">
+                <i class="ph ph-upload-simple mr-1"></i> Importar
+                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="AFAAdmin.CadastroModule.importarEmpresas(event)">
+            </label>
+            <button onclick="AFAAdmin.CadastroModule.abrirModalEmpresa()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Nova Empresa
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Empresa</th>
+                        <th class="p-4 text-left">CNPJ</th>
+                        <th class="p-4 text-left">Parceiro</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-empresas" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-trabalhadores" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-trab-nome" placeholder="Buscar nome ou CPF..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarTrabalhadores()"
+                onkeypress="if(event.key==='Enter')AFAAdmin.CadastroModule.filtrarTrabalhadores()">
+            <select id="filtro-trab-empresa" class="input-field px-4 py-2 rounded-lg text-sm" onchange="AFAAdmin.CadastroModule.filtrarTrabalhadores()">
+                <option value="">Todas as Empresas</option>
+            </select>
+            <select id="filtro-trab-status" class="input-field px-4 py-2 rounded-lg text-sm" onchange="AFAAdmin.CadastroModule.filtrarTrabalhadores()">
+                <option value="">Todos os Status</option>
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+            </select>
+            <label class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg cursor-pointer hover:opacity-80 transition">
+                <i class="ph ph-upload-simple mr-1"></i> Importar
+                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="AFAAdmin.CadastroModule.importarTrabalhadores(event)">
+            </label>
+            <button onclick="AFAAdmin.CadastroModule.abrirModalTrabalhador()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Novo
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Nome</th>
+                        <th class="p-4 text-left">CPF</th>
+                        <th class="p-4 text-left">Empresa</th>
+                        <th class="p-4 text-left">Cargo</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-trabalhadores" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-parceiros" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-parceiro-nome" placeholder="Buscar parceiro ou responsável..."
+                class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarParceiros()"
+                onkeypress="if(event.key==='Enter')AFAAdmin.CadastroModule.filtrarParceiros()">
+            <select id="filtro-parceiro-categoria" class="input-field px-4 py-2 rounded-lg text-sm"
+                onchange="AFAAdmin.CadastroModule.filtrarParceiros()">
+                <option value="">Todas as Categorias</option>
+                <option value="Contabilidade">Contabilidade</option>
+                <option value="Administradora">Administradora</option>
+                <option value="Consultoria de RH">Consultoria de RH</option>
+            </select>
+            <select id="filtro-parceiro-status" class="input-field px-4 py-2 rounded-lg text-sm"
+                onchange="AFAAdmin.CadastroModule.filtrarParceiros()">
+                <option value="">Todos os Status</option>
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+            </select>
+            <button onclick="AFAAdmin.CadastroModule.abrirModalParceiro()"
+                class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Novo Parceiro
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Parceiro</th>
+                        <th class="p-4 text-left">Categoria</th>
+                        <th class="p-4 text-left">Contato</th>
+                        <th class="p-4 text-left">Localização</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-parceiros" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-contatos" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-contato-nome" placeholder="Buscar contato..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarContatos()">
+            <button onclick="AFAAdmin.CadastroModule.abrirModalContato()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Novo Contato
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Nome</th>
+                        <th class="p-4 text-left">Email</th>
+                        <th class="p-4 text-left">Empresa</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-contatos" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-clinicas" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-clinicas-nome" placeholder="Buscar clínica..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarClinicas()">
+            <button onclick="AFAAdmin.CadastroModule.abrirModalClinica()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Nova Clínica
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Nome</th>
+                        <th class="p-4 text-left">CNPJ</th>
+                        <th class="p-4 text-left">Telefone</th>
+                        <th class="p-4 text-left">Status</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-clinicas" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-profissionais" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-profissionais-nome" placeholder="Buscar profissional..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarProfissionais()">
+            <button onclick="AFAAdmin.CadastroModule.abrirModalProfissional()" class="px-4 py-2 bg-surface-element text-content-primary text-xs font-bold uppercase rounded-lg hover:border-afa-brand border border-transparent">
+                <i class="ph ph-plus mr-1"></i> Novo Profissional
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-100 text-gray-500 text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Nome</th>
+                        <th class="p-4 text-left">Tipo</th>
+                        <th class="p-4 text-left">Registro</th>
+                        <th class="p-4 text-left">Clínica</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-profissionais" class="divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tab-funcoes" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-3 items-center">
+            <input type="text" id="filtro-funcao-nome" placeholder="Buscar função..." class="input-field px-4 py-2 rounded-lg text-sm w-64"
+                oninput="AFAAdmin.CadastroModule.filtrarFuncoes()">
+            <select id="filtro-funcao-grupo" class="input-field px-4 py-2 rounded-lg text-sm" onchange="AFAAdmin.CadastroModule.filtrarFuncoes()">
+                <option value="">Todos os Grupos</option>
+                <option value="Universais">Universais</option>
+                <option value="Educação">Educação</option>
+                <option value="Serviços Automotivos">S. Automotivos</option>
+                <option value="Comércio Varejista">Comércio</option>
+                <option value="Saúde e Estética">Saúde/Estética</option>
+                <option value="Tecnologia e Escritórios">Tecnologia/Escritório</option>
+                <option value="Logística e Transportes">Logística</option>
+                <option value="Alimentação">Alimentação</option>
+                <option value="Indústria e Manufatura">Indústria</option>
+                <option value="Construção e Reformas">Construção</option>
+                <option value="Agronegócio e Rural">Agro/Rural</option>
+                <option value="Entretenimento e Eventos">Eventos</option>
+                <option value="Jurídico e Contábil">Jurídico/Contábil</option>
+                <option value="Condomínios e Imobiliárias">Condomínio/Imob</option>
+                <option value="Consultórios Odontológicos">Odonto</option>
+                <option value="Academias e Esportes">Academias/Esporte</option>
+                <option value="Farmácias e Drogarias">Farmácia</option>
+                <option value="Pet Shops e Veterinárias">Pet/Vet</option>
+                <option value="Supermercados">Supermercados</option>
+                <option value="Hotéis e Turismo">Hotel/Turismo</option>
+                <option value="Indústria Têxtil e Moda">Têxtil/Moda</option>
+                <option value="Serviços Terceirizados (Facility)">Facilities</option>
+            </select>
+            <button onclick="AFAAdmin.CadastroModule.abrirModalFuncao()" class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg hover:bg-afa-brand-hover">
+                <i class="ph ph-plus mr-1"></i> Nova Função Mestre
+            </button>
+        </div>
+        <div class="card rounded-xl overflow-hidden border border-surface-border">
+            <table class="w-full text-sm">
+                <thead class="bg-surface-element text-content-muted text-xs uppercase">
+                    <tr>
+                        <th class="p-4 text-left">Nome da Função</th>
+                        <th class="p-4 text-left">Grupo Econômico</th>
+                        <th class="p-4 text-left">Risco eSocial</th>
+                        <th class="p-4 text-left">Periodicidade</th>
+                        <th class="p-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-funcoes" class="divide-y divide-surface-border bg-surface-card"></tbody>
+            </table>
+        </div>
+    </div>
+</div>

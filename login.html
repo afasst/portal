@@ -26,7 +26,7 @@
                             muted: 'var(--text-muted)'
                         }
                     },
-                    fontFamily: { 
+                    fontFamily: {
                         display: ['Sora', 'sans-serif'],
                         body: ['Outfit', 'sans-serif']
                     },
@@ -63,10 +63,13 @@
             --text-secondary: #a1a1aa;
             --text-muted: #52525b;
         }
-        
-        body { 
-            background-color: var(--bg-base); 
-            color: var(--text-primary); 
+
+        body {
+            background:
+                radial-gradient(circle at top left, rgba(178,18,18,0.12), transparent 32rem),
+                radial-gradient(circle at bottom right, rgba(15,23,42,0.08), transparent 30rem),
+                var(--bg-base);
+            color: var(--text-primary);
             font-family: 'Outfit', sans-serif;
             transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
             min-height: 100vh;
@@ -74,7 +77,7 @@
             align-items: center;
             justify-content: center;
         }
-        
+
         .noise-overlay {
             position: fixed;
             inset: 0;
@@ -83,75 +86,85 @@
             pointer-events: none;
             z-index: 9999;
         }
-        
+
         .glass {
-            background: rgba(255,255,255,0.7);
+            background: rgba(255,255,255,0.78);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
         }
-        
+
         html.dark .glass {
-            background: rgba(17,17,17,0.8);
+            background: rgba(17,17,17,0.84);
         }
-        
+
         .text-gradient {
             background: linear-gradient(135deg, #b21212 0%, #d62929 50%, #ff6b6b 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
-        
+
         .border-gradient {
             border: 1px solid transparent;
             background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
                         linear-gradient(135deg, rgba(178,18,18,0.3), transparent) border-box;
         }
-        
-        .card-tilt {
-            transform: perspective(1000px) rotateX(0deg) rotateY(0deg);
-            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        
-        .card-tilt:hover {
-            transform: perspective(1000px) rotateX(2deg) rotateY(-2deg) translateY(-4px);
-        }
-        
+
         .input-field {
             background-color: var(--bg-element);
             border: 1px solid var(--border-color);
             color: var(--text-primary);
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        
+
         .input-field:focus {
             border-color: #b21212;
             outline: none;
             box-shadow: 0 0 0 4px rgba(178, 18, 18, 0.1);
             transform: translateY(-2px);
         }
-        
+
         .btn-primary {
             background-color: #b21212;
             color: white;
             transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        
+
         .btn-primary:hover {
             background-color: #d62929;
             transform: translateY(-3px);
             box-shadow: 0 10px 30px rgba(178,18,18,0.4);
         }
-        
+
         .btn-secondary {
             background-color: var(--bg-element);
             border: 1px solid var(--border-color);
             color: var(--text-primary);
             transition: all 0.3s ease;
         }
-        
-        .btn-secondary:hover {
-            border-color: #b21212;
+
+        .btn-secondary:hover, .btn-secondary.active {
+            border-color: rgba(178,18,18,0.55);
+            background: rgba(178,18,18,0.08);
             transform: translateY(-2px);
+        }
+
+        .access-card {
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .access-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .admin-trigger {
+            position: fixed;
+            left: 0;
+            bottom: 0;
+            width: 18px;
+            height: 18px;
+            opacity: 0;
+            cursor: default;
         }
     </style>
 </head>
@@ -159,69 +172,189 @@
 
     <div class="noise-overlay"></div>
 
-    <div class="w-full max-w-md p-6 relative z-10">
-        <!-- Logo -->
-        <div class="text-center mb-8 opacity-0 animate-fade-in-up">
+    <main class="w-full max-w-5xl p-5 md:p-8 relative z-10">
+        <section class="text-center mb-8 opacity-0 animate-fade-in-up">
             <div class="relative inline-block mb-4">
                 <div class="w-16 h-16 bg-afa-brand rounded-2xl flex items-center justify-center font-black italic text-3xl mx-auto shadow-lg shadow-afa-brand/30 rotate-3">
                     <span class="text-white">A</span>
                 </div>
                 <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-surface-card animate-pulse"></div>
             </div>
-            <h1 class="text-3xl font-black tracking-tight font-display">AFA <span class="text-gradient">Portal</span></h1>
-            <p class="text-content-muted text-xs font-semibold uppercase tracking-[0.4em] mt-2">Inteligência em SST</p>
-        </div>
+            <h1 class="text-3xl md:text-4xl font-black tracking-tight font-display">AFA <span class="text-gradient">Portal</span></h1>
+            <p class="text-content-muted text-xs font-semibold uppercase tracking-[0.32em] mt-2">Inteligência em SST</p>
+        </section>
 
-        <!-- Abas -->
-        <div class="flex mb-8 glass p-1.5 rounded-2xl opacity-0 animate-fade-in-up" style="animation-delay: 0.1s;">
-            <button id="btn-gestao" class="flex-1 py-3 text-xs font-bold rounded-xl bg-surface-card border border-transparent text-content-primary transition-all hover:bg-afa-brand/10">
-                Gestão / RH
-            </button>
-            <button id="btn-aluno" class="flex-1 py-3 text-xs font-bold rounded-xl text-content-muted hover:text-content-primary transition-all hover:bg-surface-card">
-                Aluno (EAD)
-            </button>
-        </div>
+        <section class="grid lg:grid-cols-[1.1fr_0.9fr] gap-5 md:gap-6 items-stretch">
+            <form id="form-trabalhador" class="glass p-7 md:p-8 rounded-3xl space-y-5 border-gradient opacity-0 animate-fade-in-up access-card" style="animation-delay: 0.1s;">
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-afa-brand/10 flex items-center justify-center shrink-0">
+                        <i class="ph ph-hard-hat text-afa-brand text-2xl"></i>
+                    </div>
+                    <div>
+                        <span class="inline-flex items-center rounded-full bg-afa-brand/10 text-afa-brand px-3 py-1 text-[11px] font-bold uppercase tracking-wider mb-3">Acesso mais comum</span>
+                        <h2 class="text-2xl font-black font-display tracking-tight">Sou trabalhador</h2>
+                        <p class="text-content-secondary text-sm mt-1">Entre com seu nome completo e CPF para acessar treinamentos, documentos e informações de SST.</p>
+                    </div>
+                </div>
 
-        <!-- Form Gestão -->
-        <form id="form-gestao" class="glass p-8 rounded-3xl space-y-5 border-gradient opacity-0 animate-fade-in-up" style="animation-delay: 0.2s;">
+                <div>
+                    <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">Nome completo</label>
+                    <div class="relative">
+                        <i class="ph ph-user-circle absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                        <input type="text" id="nome-trabalhador" name="nome_trabalhador" placeholder="Digite seu nome completo" autocomplete="name" class="input-field w-full px-4 py-4 rounded-xl text-sm pl-11" required>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">CPF</label>
+                    <div class="relative">
+                        <i class="ph ph-identification-card absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                        <input type="text" id="cpf-trabalhador" name="cpf_trabalhador" placeholder="000.000.000-00" inputmode="numeric" autocomplete="off" maxlength="14" class="input-field w-full px-4 py-4 rounded-xl text-sm pl-11" required>
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-submit-trabalhador" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+                    <i class="ph ph-sign-in"></i>
+                    Acessar como trabalhador
+                </button>
+            </form>
+
+            <div class="space-y-5 opacity-0 animate-fade-in-up" style="animation-delay: 0.18s;">
+                <div class="glass p-6 md:p-7 rounded-3xl border border-surface-border">
+                    <div class="mb-5">
+                        <h2 class="text-xl font-black font-display tracking-tight">Acesso cliente e parceiro</h2>
+                        <p class="text-content-secondary text-sm mt-1">Use e-mail e senha para acessar o painel da empresa ou área de parceiro.</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-5" role="tablist" aria-label="Tipo de acesso institucional">
+                        <button type="button" id="btn-cliente" class="btn-secondary active py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2" aria-selected="true">
+                            <i class="ph ph-buildings"></i>
+                            Cliente
+                        </button>
+                        <button type="button" id="btn-parceiro" class="btn-secondary py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2" aria-selected="false">
+                            <i class="ph ph-handshake"></i>
+                            Parceiro
+                        </button>
+                    </div>
+
+                    <form id="form-acesso" class="space-y-4">
+                            <input type="hidden" id="tipo-acesso" name="tipo_acesso" value="cliente">
+
+                            <div>
+                                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">E-mail</label>
+                                <div class="relative">
+                                    <i class="ph ph-envelope absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                                    <input type="email" id="email-acesso" name="email" placeholder="seu@email.com" autocomplete="email" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">Senha</label>
+                                <div class="relative">
+                                    <i class="ph ph-lock absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
+                                    <input type="password" id="senha-acesso" name="senha" placeholder="••••••••" autocomplete="current-password" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="btn-submit-acesso" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+                                <i class="ph ph-arrow-right"></i>
+                                Acessar portal
+                            </button>
+                        </form>
+                </div>
+
+ 
+            </div>
+        </section>
+
+        <p class="text-center text-content-muted text-xs mt-8 opacity-0 animate-fade-in-up" style="animation-delay: 0.28s;">© 2026 AFA Consultoria. Todos os direitos reservados.</p>
+    </main>
+
+    <button type="button" id="admin-trigger" class="admin-trigger" aria-label="Acesso administrativo restrito"></button>
+
+    <dialog id="admin-dialog" class="rounded-3xl p-0 bg-transparent backdrop:bg-black/50">
+        <form id="form-admin" class="glass p-7 rounded-3xl space-y-4 border-gradient w-[min(92vw,420px)]">
+            <div class="flex items-start gap-3 mb-2">
+                <div class="w-11 h-11 rounded-2xl bg-afa-brand/10 flex items-center justify-center shrink-0">
+                    <i class="ph ph-lock-key text-afa-brand text-xl"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-black font-display">Acesso restrito</h2>
+                    <p class="text-content-secondary text-sm">Área administrativa interna.</p>
+                </div>
+            </div>
+
+            <input type="hidden" id="tipo-admin" name="tipo_acesso" value="admin">
+
             <div>
                 <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">E-mail</label>
                 <div class="relative">
                     <i class="ph ph-envelope absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
-                    <input type="email" id="email-gestao" placeholder="seu@email.com" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                    <input type="email" id="email-admin" name="email_admin" placeholder="admin@email.com" autocomplete="email" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
                 </div>
             </div>
+
             <div>
                 <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">Senha</label>
                 <div class="relative">
                     <i class="ph ph-lock absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
-                    <input type="password" id="senha-gestao" placeholder="••••••••" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
+                    <input type="password" id="senha-admin" name="senha_admin" placeholder="••••••••" autocomplete="current-password" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
                 </div>
             </div>
-            <button type="submit" id="btn-submit-gestao" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
-                <i class="ph ph-sign-in"></i>
-                Acessar Painel
-            </button>
-        </form>
 
-        <!-- Form Aluno -->
-        <form id="form-aluno" class="hidden glass p-8 rounded-3xl space-y-5 border-gradient opacity-0 animate-fade-in-up">
-            <div>
-                <label class="text-xs font-bold text-content-muted uppercase tracking-wider ml-1 block mb-2">CPF</label>
-                <div class="relative">
-                    <i class="ph ph-user absolute left-4 top-1/2 -translate-y-1/2 text-content-muted"></i>
-                    <input type="text" id="cpf-aluno" placeholder="000.000.000-00" class="input-field w-full px-4 py-3.5 rounded-xl text-sm pl-11" required>
-                </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button type="button" id="btn-cancelar-admin" class="btn-secondary py-3 rounded-xl text-xs font-bold uppercase tracking-wider">Cancelar</button>
+                <button type="submit" id="btn-submit-admin" class="btn-primary py-3 rounded-xl text-xs font-bold uppercase tracking-wider">Entrar</button>
             </div>
-            <button type="submit" id="btn-submit-aluno" class="btn-primary w-full py-4 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2">
-                <i class="ph ph-graduation-cap"></i>
-                Entrar no EAD
-            </button>
         </form>
+    </dialog>
 
-        <!-- Footer -->
-        <p class="text-center text-content-muted text-xs mt-8 opacity-0 animate-fade-in-up" style="animation-delay: 0.3s;">© 2024 AFA Consultoria. Todos os direitos reservados.</p>
-    </div>
+<script>
+        const btnCliente = document.getElementById('btn-cliente');
+        const btnParceiro = document.getElementById('btn-parceiro');
+        const tipoAcesso = document.getElementById('tipo-acesso');
+        const tituloBotaoAcesso = document.getElementById('btn-submit-acesso');
+        const adminTrigger = document.getElementById('admin-trigger');
+        const adminDialog = document.getElementById('admin-dialog');
+        const btnCancelarAdmin = document.getElementById('btn-cancelar-admin');
+
+        function selecionarPerfilInstitucional(tipo) {
+            const clienteAtivo = tipo === 'cliente';
+            tipoAcesso.value = tipo;
+            
+            btnCliente.classList.toggle('active', clienteAtivo);
+            btnParceiro.classList.toggle('active', !clienteAtivo);
+            btnCliente.setAttribute('aria-selected', String(clienteAtivo));
+            btnParceiro.setAttribute('aria-selected', String(!clienteAtivo));
+            
+            tituloBotaoAcesso.innerHTML = clienteAtivo 
+                ? '<i class="ph ph-arrow-right"></i> Acessar portal do cliente' 
+                : '<i class="ph ph-arrow-right"></i> Acessar portal do parceiro';
+        }
+        
+        btnCliente.addEventListener('click', () => selecionarPerfilInstitucional('cliente'));
+        btnParceiro.addEventListener('click', () => selecionarPerfilInstitucional('parceiro'));
+        selecionarPerfilInstitucional('cliente');
+        
+        function abrirAdmin() {
+            if (typeof adminDialog.showModal === 'function') {
+                adminDialog.showModal();
+            } else {
+                adminDialog.setAttribute('open', '');
+            }
+            setTimeout(() => document.getElementById('email-admin').focus(), 50);
+        }
+
+        // Eventos para abrir o diálogo admin
+        adminTrigger.addEventListener('dblclick', abrirAdmin);
+        
+        document.addEventListener('keydown', (event) => {
+            const teclaAdmin = event.ctrlKey && event.altKey && event.key.toLowerCase() === 'a';
+            if (teclaAdmin) abrirAdmin();
+        });
+        
+        btnCancelarAdmin.addEventListener('click', () => adminDialog.close());
+    </script>
 
     <script type="module" src="/src/auth/login.js"></script>
 </body>

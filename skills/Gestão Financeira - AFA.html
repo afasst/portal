@@ -1,0 +1,1181 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  LayoutDashboard, Users, FileText, DollarSign, Settings, 
+  Download, Upload, Plus, Search, Building2,
+  ChevronRight, ArrowDownRight, ArrowUpRight, CheckCircle2,
+  AlertCircle, Loader2, FileSpreadsheet, Trash2, Clover,
+  Activity, Target, PieChart, BarChart2, CalendarDays,
+  ArrowDownCircle, ArrowUpCircle, List, Edit2, Save, Play,
+  Handshake, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown,
+  UserPlus, UserMinus, LineChart, BadgePercent, TrendingUp, Wallet,
+  Sparkles, Wand2, X
+} from 'lucide-react';
+import { 
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  BarChart, Bar, Cell
+} from 'recharts';
+
+// --- GEMINI API CONFIG ---
+const apiKey = "";
+
+async function callGeminiAPI(prompt, isJson = false) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+  
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {}
+  };
+
+  if (isJson) {
+    payload.generationConfig.responseMimeType = "application/json";
+  }
+
+  // Exponential backoff retry logic
+  let retries = 5;
+  let delay = 1000;
+  while (retries > 0) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      
+      const result = await response.json();
+      return result.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    } catch (error) {
+      retries--;
+      if (retries === 0) throw error;
+      await new Promise(resolve => setTimeout(resolve, delay));
+      delay *= 2;
+    }
+  }
+}
+
+// --- CONFIGURAÇÃO SUPABASE ---
+const supabaseUrl = 'https://frjbwsekdcjydakmlkqc.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyamJ3c2VrZGNqeWRha21sa3FjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMTQwNjIsImV4cCI6MjA5MTY5MDA2Mn0.7gKVJkOW7loz8hE3PMxaSQY11Um8LIGRl93kJJ1XeOQ';
+
+// --- DADOS INICIAIS (MOCK) ---
+const mockClients = [
+  { id: '1', nome: 'Mecânica Silva Ltda', cnpj: '12.345.678/0001-90', fixo: 135.08, valorVida: 22.77, vidas: 12, vencimento: '15', responsavel: 'Carlos', plano: 'Vidas (SST)' },
+  { id: '2', nome: 'Padaria Pão Quente', cnpj: '98.765.432/0001-10', fixo: 450.00, valorVida: 0, vidas: 0, vencimento: '25', responsavel: 'João', plano: 'Negociado' },
+];
+
+const mockTransactions = [
+  { id: 't3', data: '05/04/2026', descricao: 'Consultoria Avulsa PGR', valor: 850.00, tipo: 'entrada', categoria: 'Serviços Prestados' },
+];
+
+const templateDespesasIniciais = [
+  { id: 'dp1', descricao: 'Comissao BNI', categoria: 'Comercial', valor: 1684.83 },
+  { id: 'dp2', descricao: 'Comissao Jocker', categoria: 'Comercial', valor: 2160.00 },
+  { id: 'dp3', descricao: 'Salario Julia', categoria: 'Administrativo', valor: 1404.15 },
+  { id: 'dp4', descricao: 'Plano de Saude', categoria: 'Estrutura', valor: 1115.24 },
+  { id: 'dp5', descricao: 'Contabilidade SAMAR', categoria: 'Operacional', valor: 914.18 },
+  { id: 'dp6', descricao: 'DAS Simples', categoria: 'Tributos', valor: 3624.27 },
+  { id: 'dp7', descricao: 'Prolabore Maxinei', categoria: 'Governanca', valor: 2000.00 },
+  { id: 'dp8', descricao: 'Prolabore Amonique', categoria: 'Governanca', valor: 2000.00 },
+];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('dashboard'); 
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [toast, setToast] = useState(null);
+  
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  // Estados de Dados
+  const [clients, setClients] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [despesasPadrao, setDespesasPadrao] = useState([]);
+  const [supabaseClient, setSupabaseClient] = useState(null);
+
+  // Competência
+  const [competencia, setCompetencia] = useState('Abril / 2026');
+
+  // Estado Caixa & Inteligência Artificial
+  const [caixaView, setCaixaView] = useState('padrao'); 
+  const [newTx, setNewTx] = useState({ data: new Date().toISOString().split('T')[0], descricao: '', valor: '', tipo: 'saida', categoria: 'Operacional' });
+  const [magicInput, setMagicInput] = useState('');
+  const [magicLoading, setMagicLoading] = useState(false);
+  const [cfoAiLoading, setCfoAiLoading] = useState(false);
+
+  // IA Insight Modal
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [aiText, setAiText] = useState('');
+
+  // Filtros e Ordenação de Faturamento
+  const [faturamentoFilters, setFaturamentoFilters] = useState({
+    global: '', cliente: '', vencimento: '', vidas: '', valor: ''
+  });
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+
+  // Configurações
+  const [settings, setSettings] = useState({ 
+    nome: 'AFA Consultoria',
+    aliquotaImposto: 6 
+  });
+  const [partners, setPartners] = useState([
+    { id: 'p1', name: 'Contabilidade Central', comissao: 10 },
+    { id: 'p2', name: 'Adm Predial X', comissao: 15 }
+  ]);
+
+  useEffect(() => {
+    const init = async () => {
+      const sbScript = document.createElement('script');
+      sbScript.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      sbScript.async = true;
+      document.body.appendChild(sbScript);
+
+      const xlsxScript = document.createElement('script');
+      xlsxScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      xlsxScript.async = true;
+      document.body.appendChild(xlsxScript);
+
+      sbScript.onload = () => {
+        if (window.supabase) {
+          const client = window.supabase.createClient(supabaseUrl, supabaseKey);
+          setSupabaseClient(client);
+          setClients(mockClients);
+          setTransactions(mockTransactions);
+          setDespesasPadrao(templateDespesasIniciais);
+          setLoading(false);
+        }
+      };
+    };
+    init();
+  }, []);
+
+  // --- INTEGRAÇÃO GEMINI: CFO VIRTUAL ---
+  const handleGenerateInsights = async () => {
+    if (!financeiro) return;
+    setCfoAiLoading(true);
+    
+    try {
+      const prompt = `
+        Aja como um CFO experiente de uma agência de consultoria BPO/SST chamada ${settings.nome}.
+        Aqui está o resumo financeiro atual do mês (${competencia}):
+        - Receita Total Projetada: R$ ${financeiro.receitaTotal.toFixed(2)}
+        - Despesas Totais: R$ ${financeiro.despesasTotais.toFixed(2)}
+        - Margem Líquida: ${financeiro.margemLiquida.toFixed(2)}%
+        - Lucro Líquido: R$ ${financeiro.lucroLiquido.toFixed(2)}
+        - Faturamento Recorrente (MRR): R$ ${financeiro.faturamentoSST.toFixed(2)}
+        - EBITDA: R$ ${financeiro.ebitda.toFixed(2)}
+        - Total de Clientes Ativos: ${clients.length}
+        - Ticket Médio: R$ ${financeiro.ticketMedio.toFixed(2)}
+        - Impostos (${settings.aliquotaImposto}%): R$ ${financeiro.impostos.toFixed(2)}
+        
+        Analise estes dados e forneça um relatório executivo curto (máximo de 3 parágrafos) em português do Brasil focado em:
+        1. Avaliação rápida da saúde financeira (está bom? perigoso?).
+        2. Um alerta sobre algum indicador que precise de atenção (ex: margem baixa, custo alto).
+        3. Uma recomendação prática para os sócios.
+        
+        Não use saudações formais, vá direto ao ponto e use formatação Markdown com negritos onde importar.
+      `;
+
+      const response = await callGeminiAPI(prompt, false);
+      setAiText(response);
+      setShowAiModal(true);
+    } catch (error) {
+      showToast('Erro ao contactar o CFO Virtual. Tente novamente.', 'error');
+    } finally {
+      setCfoAiLoading(false);
+    }
+  };
+
+  // --- INTEGRAÇÃO GEMINI: LANÇAMENTO MÁGICO ---
+  const handleMagicEntry = async () => {
+    if (!magicInput.trim()) {
+      showToast('Digite como foi o lançamento para a IA entender.', 'error');
+      return;
+    }
+    
+    setMagicLoading(true);
+    try {
+      const prompt = `
+        Você é um assistente financeiro. Extraia os dados da transação do texto do utilizador e converta-os para um JSON estrito.
+        Texto: "${magicInput}"
+        
+        Instruções:
+        - "descricao": String curta resumindo a transação.
+        - "valor": Número (flutuante, sem R$ ou formatação).
+        - "tipo": Exatamente "entrada" ou "saida".
+        - "categoria": Escolha APENAS UMA desta lista para saídas ["Operacional", "Comercial", "Administrativo", "Estrutura", "Tributos", "Governanca"] OU desta lista para entradas ["Serviços Prestados", "Aporte", "Reembolso", "Outras Receitas"]. Se não tiver a certeza, use "Operacional" para saídas e "Outras Receitas" para entradas.
+        
+        Retorne APENAS o JSON válido.
+      `;
+
+      const response = await callGeminiAPI(prompt, true);
+      const data = JSON.parse(response);
+      
+      setNewTx({
+        ...newTx,
+        descricao: data.descricao || '',
+        valor: data.valor || '',
+        tipo: data.tipo || 'saida',
+        categoria: data.categoria || 'Operacional'
+      });
+      
+      setLancamentoTipo(data.tipo || 'saida');
+      setMagicInput('');
+      showToast('Lançamento preenchido pela IA! Verifique e salve.', 'success');
+    } catch (error) {
+      showToast('Erro ao interpretar a frase. Preencha manualmente.', 'error');
+    } finally {
+      setMagicLoading(false);
+    }
+  };
+
+  // --- MÉTODOS DE IMPORTAÇÃO E SALVAMENTO ---
+  const handleImportSAMAR = (e) => {
+    const file = e.target.files[0];
+    if (!file || !window.XLSX) return;
+    setImporting(true);
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const bstr = evt.target.result;
+        const wb = window.XLSX.read(bstr, { type: 'binary' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = window.XLSX.utils.sheet_to_json(ws);
+
+        const mappedData = data.map((row, idx) => {
+          const parseCurrency = (val) => typeof val === 'number' ? val : parseFloat(String(val).replace('R$', '').replace(/\./g, '').replace(',', '.')) || 0;
+          return {
+            id: `cli-${Date.now()}-${idx}`,
+            nome: row['NOME']?.trim() || 'Desconhecido',
+            cnpj: row['CPF/CNPJ']?.trim() || '',
+            fixo: parseCurrency(row['VALOR FIXO']),
+            valorVida: parseCurrency(row['VALOR VARIÁVEL POR FUNCIONÁRIO']),
+            vidas: parseInt(row['Nº FUNC']) || 0,
+            vencimento: String(row['DATA PAGAMENTO'] || '15').includes('25') ? '25' : '15',
+            responsavel: row['RESPONSÁVEL']?.trim() || '',
+            plano: parseCurrency(row['VALOR VARIÁVEL POR FUNCIONÁRIO']) > 0 ? 'Vidas (SST)' : 'Negociado'
+          };
+        }).filter(c => c.nome !== 'Desconhecido');
+
+        setClients(mappedData);
+        showToast(`${mappedData.length} clientes da SAMAR atualizados!`);
+      } catch (err) {
+        showToast('Erro ao importar SAMAR.', 'error');
+      } finally {
+        setImporting(false);
+        e.target.value = '';
+      }
+    };
+    reader.readAsBinaryString(file);
+  };
+
+  const handleImportDespesas = (e) => {
+    const file = e.target.files[0];
+    if (!file || !window.XLSX) return;
+    setImporting(true);
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const bstr = evt.target.result;
+        const wb = window.XLSX.read(bstr, { type: 'binary' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = window.XLSX.utils.sheet_to_json(ws);
+
+        const mappedTx = data.map((row, idx) => {
+          const valor = typeof row['Valor'] === 'number' ? row['Valor'] : parseFloat(String(row['Valor']).replace('R$', '').replace(/\./g, '').replace(',', '.')) || 0;
+          
+          let dataFormatada = new Date().toLocaleDateString('pt-BR');
+          if (row['Data']) {
+             const rowDate = String(row['Data']);
+             if (rowDate.includes('-')) {
+                 const parts = rowDate.split('-');
+                 if (parts.length === 3) dataFormatada = `${parts[2]}/${parts[1]}/${parts[0]}`;
+             }
+          }
+
+          if (idx === 0 && row['Competencia']) {
+             setCompetencia(`Competência ${row['Competencia']}`);
+          }
+
+          return {
+            id: `tx-imp-${Date.now()}-${idx}`,
+            data: dataFormatada,
+            descricao: row['Subcategoria'] || row['Categoria'] || 'Despesa Importada',
+            valor: valor,
+            tipo: 'saida',
+            categoria: row['CentroCusto'] || 'Operacional'
+          };
+        }).filter(t => t.valor > 0);
+
+        setTransactions(prev => [...mappedTx, ...prev]);
+        showToast(`${mappedTx.length} despesas importadas pro Caixa!`);
+      } catch (err) {
+        showToast('Erro ao importar despesas.', 'error');
+      } finally {
+        setImporting(false);
+        e.target.value = '';
+      }
+    };
+    reader.readAsBinaryString(file);
+  };
+
+  // Lote de Despesas Padrão
+  const updateDespesaPadrao = (id, field, value) => {
+    setDespesasPadrao(despesasPadrao.map(dp => dp.id === id ? { ...dp, [field]: value } : dp));
+  };
+
+  const addNovaDespesaPadrao = () => {
+    const nova = { id: `dp-${Date.now()}`, descricao: '', categoria: 'Operacional', valor: 0 };
+    setDespesasPadrao([...despesasPadrao, nova]);
+  };
+
+  const removeDespesaPadrao = (id) => {
+    setDespesasPadrao(despesasPadrao.filter(dp => dp.id !== id));
+  };
+
+  const registrarLoteDespesas = () => {
+    const dataRef = new Date().toLocaleDateString('pt-BR');
+    const novosLancamentos = despesasPadrao.filter(dp => dp.descricao && dp.valor > 0).map((dp, idx) => ({
+      id: `tx-lote-${Date.now()}-${idx}`,
+      data: dataRef,
+      descricao: dp.descricao,
+      valor: parseFloat(dp.valor),
+      tipo: 'saida',
+      categoria: dp.categoria
+    }));
+
+    if(novosLancamentos.length === 0) {
+      showToast('Nenhuma despesa válida para lançar.', 'error');
+      return;
+    }
+
+    setTransactions([...novosLancamentos, ...transactions]);
+    setCaixaView('extrato');
+    showToast(`${novosLancamentos.length} despesas padrão registadas com sucesso!`);
+  };
+
+  const handleAddAvulso = () => {
+    if (!newTx.descricao || !newTx.valor) {
+      showToast('Preencha a descrição e o valor.', 'error');
+      return;
+    }
+    const formattedDate = newTx.data.split('-').reverse().join('/');
+    const transaction = {
+      id: `tx-${Date.now()}`,
+      data: formattedDate,
+      descricao: newTx.descricao,
+      valor: parseFloat(newTx.valor),
+      tipo: newTx.tipo,
+      categoria: newTx.categoria
+    };
+    setTransactions([transaction, ...transactions]);
+    setNewTx({ ...newTx, descricao: '', valor: '' }); 
+    setCaixaView('extrato');
+    showToast('Lançamento avulso registado!');
+  };
+
+  const updateVidas = (id, delta) => setClients(clients.map(c => c.id === id ? { ...c, vidas: Math.max(0, c.vidas + delta) } : c));
+
+  const handleClearData = async () => {
+    setLoading(true);
+    try {
+      setClients([]);
+      setTransactions([]);
+      showToast('Base de dados limpa com sucesso!');
+    } catch (error) {
+      showToast('Erro ao limpar base de dados.', 'error');
+    } finally {
+      setLoading(false);
+      setShowClearConfirm(false);
+    }
+  };
+
+  const handleSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc';
+    setSortConfig({ key, direction });
+  };
+
+  // --- CÁLCULOS DRE & INDICADORES DE CFO ---
+  const financeiro = useMemo(() => {
+    let faturamentoSST = 0;
+    let fatDia15 = 0;
+    let fatDia25 = 0;
+    let clientesAtivos = 0;
+
+    clients.forEach(c => {
+      const valorCliente = (c.fixo || 0) + ((c.vidas || 0) * (c.valorVida || 0));
+      faturamentoSST += valorCliente;
+      if (c.vencimento === '15') fatDia15 += valorCliente;
+      else fatDia25 += valorCliente; 
+      if (valorCliente > 0) clientesAtivos++;
+    });
+
+    const entradasExtras = transactions.filter(t => t.tipo === 'entrada').reduce((acc, t) => acc + t.valor, 0);
+    const receitaTotal = entradasExtras + faturamentoSST;
+    
+    const despesasTotais = transactions.filter(t => t.tipo === 'saida').reduce((acc, t) => acc + t.valor, 0);
+    const impostos = receitaTotal * (settings.aliquotaImposto / 100); 
+    
+    // Lucro Líquido
+    const lucroLiquido = receitaTotal - despesasTotais - impostos;
+
+    // EBITDA (Neste modelo simples: Lucro Operacional antes de impostos, sem considerar depreciação)
+    const ebitda = receitaTotal - despesasTotais;
+
+    // Margem Líquida
+    const margemLiquida = receitaTotal > 0 ? (lucroLiquido / receitaTotal) * 100 : 0;
+    
+    // Ponto de Equilíbrio (Break-even)
+    const margemContribuicaoDecimal = 1 - (settings.aliquotaImposto / 100);
+    const pontoEquilibrio = margemContribuicaoDecimal > 0 ? despesasTotais / margemContribuicaoDecimal : 0;
+
+    // Ticket Médio
+    const ticketMedio = clientesAtivos > 0 ? faturamentoSST / clientesAtivos : 0;
+
+    // Custo de Aquisição de Clientes (CAC)
+    // Calculado com base nos gastos "Comerciais" do mês divido por clientes recém-chegados (mock de 1 cliente para evitar divisão por zero)
+    const despesasComerciais = transactions.filter(t => t.tipo === 'saida' && t.categoria === 'Comercial').reduce((acc, t) => acc + t.valor, 0);
+    const mockNovosClientesMes = 2; // Na vida real viria de uma flag "NOVO" na base
+    const cac = mockNovosClientesMes > 0 ? despesasComerciais / mockNovosClientesMes : 0;
+
+    // Taxa de Churn & Lifetime Value (LTV)
+    const churnMensalEstimado = 0.025; // 2.5% de perda base
+    const mesesRetencaoMedia = 1 / churnMensalEstimado; // Média de 40 meses de retenção
+    const ltv = ticketMedio * (margemLiquida / 100) * mesesRetencaoMedia;
+
+    return { 
+      receitaTotal, despesasTotais, impostos, lucroLiquido, faturamentoSST,
+      fatDia15, fatDia25, margemLiquida, ticketMedio, pontoEquilibrio, entradasExtras,
+      ebitda, cac, ltv, churnRate: (churnMensalEstimado * 100)
+    };
+  }, [clients, transactions, settings]);
+
+  const formatBRL = (val) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val || 0);
+  const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 3000); };
+
+  // Filtros de Faturamento
+  const filteredFaturamentoClients = useMemo(() => {
+    return clients.filter(c => {
+      const valorFaturar = (c.fixo || 0) + (c.vidas * (c.valorVida || 0));
+      const valorFormatado = formatBRL(valorFaturar);
+      const matchGlobal = faturamentoFilters.global === '' || c.nome.toLowerCase().includes(faturamentoFilters.global.toLowerCase()) || c.cnpj.includes(faturamentoFilters.global);
+      const matchCliente = faturamentoFilters.cliente === '' || c.nome.toLowerCase().includes(faturamentoFilters.cliente.toLowerCase()) || c.cnpj.includes(faturamentoFilters.cliente);
+      const matchVencimento = faturamentoFilters.vencimento === '' || c.vencimento === faturamentoFilters.vencimento;
+      const matchVidas = faturamentoFilters.vidas === '' || c.vidas.toString() === faturamentoFilters.vidas;
+      const matchValor = faturamentoFilters.valor === '' || valorFormatado.includes(faturamentoFilters.valor) || valorFaturar.toString().includes(faturamentoFilters.valor);
+      return matchGlobal && matchCliente && matchVencimento && matchVidas && matchValor;
+    });
+  }, [clients, faturamentoFilters]);
+
+  const totalFiltradoFaturamento = filteredFaturamentoClients.reduce((acc, c) => acc + (c.fixo || 0) + (c.vidas * (c.valorVida || 0)), 0);
+
+  const sortedFaturamentoClients = useMemo(() => {
+    let sortableItems = [...filteredFaturamentoClients];
+    if (sortConfig.key !== null) {
+      sortableItems.sort((a, b) => {
+        let aValue, bValue;
+        if (sortConfig.key === 'cliente') {
+          aValue = a.nome.toLowerCase(); bValue = b.nome.toLowerCase();
+        } else if (sortConfig.key === 'vencimento') {
+          aValue = parseInt(a.vencimento, 10); bValue = parseInt(b.vencimento, 10);
+        } else if (sortConfig.key === 'vidas') {
+          aValue = a.vidas; bValue = b.vidas;
+        } else if (sortConfig.key === 'valor') {
+          aValue = (a.fixo || 0) + (a.vidas * (a.valorVida || 0));
+          bValue = (b.fixo || 0) + (b.vidas * (b.valorVida || 0));
+        }
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredFaturamentoClients, sortConfig]);
+
+  const SortIcon = ({ columnKey }) => {
+    if (sortConfig.key !== columnKey) return <ArrowUpDown size={12} className="opacity-30" />;
+    return sortConfig.direction === 'asc' ? <ArrowUp size={12} className="text-[#b21212]" /> : <ArrowDown size={12} className="text-[#b21212]" />;
+  };
+
+  if (loading) {
+    return (
+      <div className="h-screen w-full bg-[#0f1115] flex flex-col items-center justify-center text-slate-400">
+        <Loader2 className="animate-spin text-[#b21212] mb-4" size={40} />
+        <p className="text-sm font-medium">A carregar sistema financeiro...</p>
+      </div>
+    );
+  }
+
+  const dashChartData = [
+    { name: 'Receita Total', valor: financeiro.receitaTotal, fill: '#10b981' },
+    { name: 'Despesas', valor: financeiro.despesasTotais, fill: '#ef4444' },
+    { name: 'Impostos', valor: financeiro.impostos, fill: '#f59e0b' },
+    { name: 'Lucro Líquido', valor: financeiro.lucroLiquido, fill: '#6366f1' },
+  ];
+
+  return (
+    <div className="flex h-screen bg-[#0f1115] text-slate-300 font-sans selection:bg-[#b21212] selection:text-white">
+      
+      {/* MENU LATERAL */}
+      <aside className="w-64 bg-[#161b22] border-r border-slate-800 flex flex-col z-10 shrink-0">
+        <div className="p-6 flex items-center gap-3 border-b border-slate-800">
+          <div className="w-8 h-8 bg-[#b21212] rounded flex items-center justify-center">
+            <Clover className="text-white" size={20} />
+          </div>
+          <div>
+            <h1 className="text-white font-bold text-lg leading-tight">{settings.nome}</h1>
+            <span className="text-xs text-slate-500">Gestão Operacional</span>
+          </div>
+        </div>
+
+        <nav className="flex-1 px-3 py-4 space-y-1">
+          <SidebarItem id="dashboard" icon={LayoutDashboard} label="Visão Geral (DRE)" active={activeTab === 'dashboard'} onClick={setActiveTab} />
+          <SidebarItem id="faturamento" icon={FileText} label="Faturamento Mensal" active={activeTab === 'faturamento'} onClick={setActiveTab} />
+          <SidebarItem id="caixa" icon={DollarSign} label="Fluxo de Caixa" active={activeTab === 'caixa'} onClick={setActiveTab} />
+          <SidebarItem id="clientes" icon={Users} label="Base de Clientes" active={activeTab === 'clientes'} onClick={setActiveTab} />
+          <SidebarItem id="config" icon={Settings} label="Configurações" active={activeTab === 'config'} onClick={setActiveTab} />
+        </nav>
+
+        <div className="p-4 border-t border-slate-800">
+          <div className="flex items-center gap-2 text-xs text-slate-500 mb-4">
+             <div className="w-2 h-2 rounded-full bg-emerald-500" />
+             Sistema Ativo
+          </div>
+        </div>
+      </aside>
+
+      {/* ÁREA PRINCIPAL */}
+      <main className="flex-1 flex flex-col overflow-hidden bg-[#0f1115]">
+        
+        {/* CABEÇALHO */}
+        <header className="h-16 border-b border-slate-800 flex items-center justify-between px-8 bg-[#161b22] shrink-0">
+          <h2 className="text-lg font-semibold text-white">
+            {activeTab === 'dashboard' && 'Demonstrativo de Resultados (DRE)'}
+            {activeTab === 'faturamento' && 'Gestão de Faturamento e Vidas'}
+            {activeTab === 'caixa' && 'Controle de Despesas e Extrato'}
+            {activeTab === 'clientes' && 'Cadastro de Clientes e Contratos'}
+            {activeTab === 'config' && 'Configurações do Sistema'}
+          </h2>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 text-sm font-medium text-slate-400">
+              Competência Ativa: 
+              <div className="relative group">
+                <input 
+                  type="text" 
+                  value={competencia}
+                  onChange={(e) => setCompetencia(e.target.value)}
+                  className="text-white px-3 py-1.5 bg-[#0f1115] border border-slate-700 rounded-md w-48 focus:border-[#b21212] outline-none transition-colors"
+                />
+                <Edit2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none opacity-0 group-hover:opacity-100" />
+              </div>
+            </div>
+            
+            {/* BOTÃO CFO VIRTUAL (GEMINI IA) */}
+            <button 
+              onClick={handleGenerateInsights}
+              disabled={cfoAiLoading}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 shadow-lg"
+            >
+              {cfoAiLoading ? <Loader2 size={16} className="animate-spin"/> : <Sparkles size={16}/>}
+              ✨ Consultar CFO Virtual
+            </button>
+          </div>
+        </header>
+
+        {/* CONTEÚDO SCROLLÁVEL */}
+        <div className="flex-1 overflow-auto p-8">
+          <div className="max-w-6xl mx-auto space-y-8 pb-12">
+            
+            {/* TELA 1: DASHBOARD / DRE */}
+            {activeTab === 'dashboard' && (
+              <div className="animate-in fade-in duration-500 space-y-8">
+                 
+                 {/* BLOCO 1: RESUMO DE CAIXA */}
+                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <SummaryCard title="Receita Prevista" value={formatBRL(financeiro.receitaTotal)} icon={ArrowUpRight} color="text-emerald-500" />
+                    <SummaryCard title="Despesas Registadas" value={formatBRL(financeiro.despesasTotais)} icon={ArrowDownRight} color="text-rose-500" />
+                    <SummaryCard title="Reserva Impostos" value={formatBRL(financeiro.impostos)} icon={FileText} color="text-amber-500" />
+                    <SummaryCard title="Lucro Líquido" value={formatBRL(financeiro.lucroLiquido)} icon={Wallet} color="text-indigo-400" highlight />
+                 </div>
+
+                 {/* BLOCO 2: CFO KPIs - INDICADORES DE ELITE */}
+                 <div>
+                    <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+                      <Activity size={16} className="text-[#b21212]"/> Indicadores de Rentabilidade e Operação
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                       <KpiCard title="EBITDA" value={formatBRL(financeiro.ebitda)} desc="Geração de Caixa Operacional" icon={LineChart} status={financeiro.ebitda > 0 ? 'good' : 'danger'} />
+                       <KpiCard title="Margem Líquida" value={`${financeiro.margemLiquida.toFixed(1)}%`} desc="Lucratividade real" icon={BadgePercent} status={financeiro.margemLiquida >= 20 ? 'good' : 'warning'} />
+                       <KpiCard title="Ponto de Equilíbrio" value={formatBRL(financeiro.pontoEquilibrio)} desc="Meta p/ cobrir custos" icon={BarChart2} status={financeiro.receitaTotal >= financeiro.pontoEquilibrio ? 'good' : 'danger'} />
+                       <KpiCard title="MRR (Recorrência)" value={formatBRL(financeiro.faturamentoSST)} desc="Faturamento Fixo + Vidas" icon={RefreshCw} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                       <KpiCard title="Custo Aquisição (CAC)" value={formatBRL(financeiro.cac)} desc="Investimento p/ novo cliente" icon={UserPlus} status="warning" />
+                       <KpiCard title="Lifetime Value (LTV)" value={formatBRL(financeiro.ltv)} desc="Lucro médio por ciclo de vida" icon={TrendingUp} status="good" />
+                       <KpiCard title="Ticket Médio" value={formatBRL(financeiro.ticketMedio)} desc="Receita média por cliente" icon={Target} />
+                       <KpiCard title="Churn Estimado" value={`${financeiro.churnRate.toFixed(1)}%`} desc="Taxa de evasão (Mês)" icon={UserMinus} status={financeiro.churnRate > 5 ? 'danger' : 'good'} />
+                    </div>
+                 </div>
+
+                 {/* BLOCO 3: GRÁFICO E DRE */}
+                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="bg-[#161b22] p-6 rounded-xl border border-slate-800">
+                       <h3 className="text-sm font-medium text-white mb-6">Detalhamento do DRE (Mês Atual)</h3>
+                       <div className="space-y-4">
+                          <DetailRow label="Faturamento SST Recorrente" value={formatBRL(financeiro.faturamentoSST)} />
+                          <DetailRow label="Receitas Extras (Avulsas)" value={formatBRL(financeiro.entradasExtras)} />
+                          <div className="h-px w-full bg-slate-800 my-2" />
+                          <DetailRow label="Despesas Operacionais e Pró-labores" value={formatBRL(financeiro.despesasTotais)} color="text-rose-400" />
+                          <DetailRow label={`Impostos Simples Nacional (${settings.aliquotaImposto}%)`} value={formatBRL(financeiro.impostos)} color="text-amber-400" />
+                          <div className="h-px w-full bg-slate-800 my-2" />
+                          <DetailRow label="Resultado Final (Dinheiro no Bolso)" value={formatBRL(financeiro.lucroLiquido)} color="text-indigo-400" bold />
+                       </div>
+                    </div>
+
+                    <div className="bg-[#161b22] p-6 rounded-xl border border-slate-800">
+                       <h3 className="text-sm font-medium text-white mb-6">Proporção do Resultado</h3>
+                       <div className="h-[250px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                             <BarChart data={dashChartData} margin={{ top: 20, right: 0, left: -20, bottom: 0 }}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2d3748" />
+                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} dy={10} />
+                                <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 11}} />
+                                <Tooltip cursor={{fill: '#1e293b'}} contentStyle={{backgroundColor: '#0f1115', border: '1px solid #334155', borderRadius: '8px'}} formatter={(value) => formatBRL(value)} />
+                                <Bar dataKey="valor" radius={[4, 4, 0, 0]} maxBarSize={50}>
+                                  {dashChartData.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.fill} />
+                                  ))}
+                                </Bar>
+                             </BarChart>
+                          </ResponsiveContainer>
+                       </div>
+                    </div>
+                 </div>
+              </div>
+            )}
+
+            {/* TELA 2: FATURAMENTO (Ajuste de Vidas e Emissão) */}
+            {activeTab === 'faturamento' && (
+              <div className="animate-in fade-in duration-500 space-y-4">
+                <div className="flex justify-between items-center bg-[#161b22] p-4 rounded-xl border border-slate-800">
+                  <div>
+                    <h3 className="text-white font-medium">Ciclo de Faturamento</h3>
+                    <p className="text-xs text-slate-400 mt-1">Atualize as vidas ativas antes de exportar o ficheiro para o financeiro (SAMAR).</p>
+                  </div>
+                  <div className="flex gap-3">
+                    <label className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-2 border border-slate-700 cursor-pointer">
+                      <Upload size={16}/> Importar Clientes (SAMAR)
+                      <input type="file" accept=".xlsx, .csv" className="hidden" onChange={handleImportSAMAR} />
+                    </label>
+                    <button className="bg-[#b21212] hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors flex items-center gap-2">
+                       <Download size={16}/> Exportar Fechamento
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-[#161b22] rounded-xl border border-slate-800 overflow-hidden">
+                  <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-[#1e232d]">
+                     <div className="relative w-64">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={14} />
+                        <input 
+                          type="text" 
+                          placeholder="Buscar empresa..." 
+                          className="w-full bg-[#0f1115] border border-slate-700 rounded-md py-1.5 pl-9 pr-3 text-sm text-white focus:ring-1 focus:ring-[#b21212] outline-none" 
+                          value={faturamentoFilters.global}
+                          onChange={(e) => setFaturamentoFilters({...faturamentoFilters, global: e.target.value})}
+                        />
+                     </div>
+                     <div className="text-sm">
+                        Total Filtrado: <span className="font-bold text-white ml-2">{formatBRL(totalFiltradoFaturamento)}</span>
+                     </div>
+                  </div>
+                  <table className="w-full text-left border-collapse">
+                     <thead>
+                        <tr className="border-b border-slate-800 text-xs font-medium text-slate-500 uppercase tracking-wider bg-[#0f1115]">
+                           <th className="px-6 py-3 align-top">
+                              <div className="mb-2 flex items-center gap-2 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('cliente')}>
+                                Cliente <SortIcon columnKey="cliente" />
+                              </div>
+                              <input type="text" placeholder="Filtrar..." className="w-full bg-[#161b22] border border-slate-700 rounded px-2 py-1.5 text-xs text-white focus:border-[#b21212] outline-none font-normal normal-case" value={faturamentoFilters.cliente} onChange={e => setFaturamentoFilters({...faturamentoFilters, cliente: e.target.value})} />
+                           </th>
+                           <th className="px-6 py-3 align-top">
+                              <div className="mb-2 flex items-center gap-2 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('vencimento')}>
+                                Vencimento <SortIcon columnKey="vencimento" />
+                              </div>
+                              <select className="w-full bg-[#161b22] border border-slate-700 rounded px-2 py-1.5 text-xs text-white focus:border-[#b21212] outline-none font-normal normal-case" value={faturamentoFilters.vencimento} onChange={e => setFaturamentoFilters({...faturamentoFilters, vencimento: e.target.value})}>
+                                 <option value="">Todos</option>
+                                 <option value="15">Dia 15</option>
+                                 <option value="25">Dia 25</option>
+                              </select>
+                           </th>
+                           <th className="px-6 py-3 text-center align-top">
+                              <div className="mb-2 flex items-center justify-center gap-2 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('vidas')}>
+                                Vidas Base <SortIcon columnKey="vidas" />
+                              </div>
+                              <input type="number" placeholder="Qtd..." className="w-full max-w-[80px] mx-auto block bg-[#161b22] border border-slate-700 rounded px-2 py-1.5 text-xs text-white focus:border-[#b21212] outline-none font-normal normal-case" value={faturamentoFilters.vidas} onChange={e => setFaturamentoFilters({...faturamentoFilters, vidas: e.target.value})} />
+                           </th>
+                           <th className="px-6 py-3 text-right align-top">
+                              <div className="mb-2 flex items-center justify-end gap-2 cursor-pointer hover:text-white transition-colors" onClick={() => handleSort('valor')}>
+                                Valor Final <SortIcon columnKey="valor" />
+                              </div>
+                              <input type="text" placeholder="Filtrar..." className="w-full max-w-[100px] ml-auto block bg-[#161b22] border border-slate-700 rounded px-2 py-1.5 text-xs text-white focus:border-[#b21212] outline-none font-normal normal-case" value={faturamentoFilters.valor} onChange={e => setFaturamentoFilters({...faturamentoFilters, valor: e.target.value})} />
+                           </th>
+                        </tr>
+                     </thead>
+                     <tbody className="divide-y divide-slate-800/50 text-sm">
+                        {sortedFaturamentoClients.length === 0 ? (
+                           <tr><td colSpan="4" className="px-6 py-10 text-center text-slate-500">Nenhum registo encontrado.</td></tr>
+                        ) : (
+                           sortedFaturamentoClients.map((c) => (
+                             <tr key={c.id} className="hover:bg-slate-800/30">
+                                <td className="px-6 py-4">
+                                   <p className="font-medium text-white">{c.nome}</p>
+                                   <p className="text-xs text-slate-500 mt-0.5">{c.cnpj}</p>
+                                </td>
+                                <td className="px-6 py-4 text-slate-400">Dia {c.vencimento}</td>
+                                <td className="px-6 py-4">
+                                   <div className="flex items-center justify-center gap-3">
+                                      <button onClick={() => updateVidas(c.id, -1)} className="w-8 h-8 rounded bg-[#0f1115] flex items-center justify-center hover:bg-slate-800 border border-slate-700 transition-colors">-</button>
+                                      <span className="w-8 text-center font-bold text-white">{c.vidas}</span>
+                                      <button onClick={() => updateVidas(c.id, 1)} className="w-8 h-8 rounded bg-[#0f1115] flex items-center justify-center hover:bg-slate-800 border border-slate-700 transition-colors">+</button>
+                                   </div>
+                                </td>
+                                <td className="px-6 py-4 text-right font-medium text-white">
+                                   {formatBRL((c.fixo || 0) + (c.vidas * (c.valorVida || 0)))}
+                                </td>
+                             </tr>
+                           ))
+                        )}
+                     </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TELA 3: FLUXO DE CAIXA (Lote Padrão + Extrato) */}
+            {activeTab === 'caixa' && (
+              <div className="animate-in fade-in duration-500 space-y-6">
+                 
+                 <div className="flex gap-2 mb-6">
+                    <button onClick={() => setCaixaView('padrao')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${caixaView === 'padrao' ? 'bg-[#b21212] text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>Despesas Mensais (Padrão)</button>
+                    <button onClick={() => setCaixaView('avulso')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${caixaView === 'avulso' ? 'bg-[#b21212] text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>Lançamento Avulso (IA)</button>
+                    <button onClick={() => setCaixaView('extrato')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${caixaView === 'extrato' ? 'bg-[#b21212] text-white' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}>Extrato do Mês</button>
+                    <label className="ml-auto bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 border border-slate-700 cursor-pointer">
+                      <Upload size={16}/> Importar Despesas Excel
+                      <input type="file" accept=".xlsx, .csv" className="hidden" onChange={handleImportDespesas} />
+                    </label>
+                 </div>
+
+                 {caixaView === 'padrao' && (
+                    <div className="bg-[#161b22] rounded-xl border border-slate-800 overflow-hidden">
+                       <div className="p-6 border-b border-slate-800 bg-[#1e232d]">
+                          <h3 className="text-lg font-medium text-white mb-2 flex items-center gap-2"><List size={18}/> Classificação Padrão de Despesas</h3>
+                          <p className="text-sm text-slate-400">Estas são as suas despesas fixas e recorrentes. Ajuste os valores deste mês e clique em "Lançar no Extrato" para registar todas de uma vez.</p>
+                       </div>
+                       
+                       <table className="w-full text-left border-collapse">
+                          <thead>
+                             <tr className="border-b border-slate-800 text-xs font-medium text-slate-500 uppercase tracking-wider bg-[#0f1115]">
+                                <th className="px-6 py-4">Descrição / Subcategoria</th>
+                                <th className="px-6 py-4">Centro de Custo</th>
+                                <th className="px-6 py-4 text-right">Valor Padrão / Atual (R$)</th>
+                                <th className="px-6 py-4 w-16"></th>
+                             </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/50 text-sm">
+                             {despesasPadrao.map((dp) => (
+                               <tr key={dp.id} className="hover:bg-slate-800/30">
+                                  <td className="px-6 py-3">
+                                     <input 
+                                       type="text" 
+                                       value={dp.descricao} 
+                                       onChange={(e) => updateDespesaPadrao(dp.id, 'descricao', e.target.value)}
+                                       className="w-full bg-transparent border-b border-transparent focus:border-[#b21212] text-white outline-none py-1"
+                                     />
+                                  </td>
+                                  <td className="px-6 py-3">
+                                     <select 
+                                       value={dp.categoria} 
+                                       onChange={(e) => updateDespesaPadrao(dp.id, 'categoria', e.target.value)}
+                                       className="bg-[#0f1115] border border-slate-700 rounded px-2 py-1.5 text-slate-300 outline-none w-40"
+                                     >
+                                        <option>Operacional</option>
+                                        <option>Comercial</option>
+                                        <option>Administrativo</option>
+                                        <option>Estrutura</option>
+                                        <option>Tributos</option>
+                                        <option>Governanca</option>
+                                     </select>
+                                  </td>
+                                  <td className="px-6 py-3 text-right">
+                                     <input 
+                                       type="number" 
+                                       value={dp.valor} 
+                                       onChange={(e) => updateDespesaPadrao(dp.id, 'valor', e.target.value)}
+                                       className="w-32 bg-[#0f1115] border border-slate-700 rounded px-3 py-1.5 text-white font-medium outline-none focus:border-[#b21212] text-right ml-auto"
+                                     />
+                                  </td>
+                                  <td className="px-6 py-3 text-right">
+                                     <button onClick={() => removeDespesaPadrao(dp.id)} className="p-1.5 text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded transition-colors"><Trash2 size={16}/></button>
+                                  </td>
+                               </tr>
+                             ))}
+                          </tbody>
+                       </table>
+                       <div className="p-6 bg-[#0f1115] border-t border-slate-800 flex justify-between items-center">
+                          <button onClick={addNovaDespesaPadrao} className="text-sm font-medium text-[#b21212] hover:text-white flex items-center gap-2 transition-colors">
+                             <Plus size={16}/> Adicionar Nova Linha Padrão
+                          </button>
+                          <div className="flex items-center gap-4">
+                             <span className="text-sm text-slate-400">Total do Lote: <strong className="text-white ml-1">{formatBRL(despesasPadrao.reduce((a,b)=>a+(parseFloat(b.valor)||0),0))}</strong></span>
+                             <button onClick={registrarLoteDespesas} className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 shadow-lg transition-colors">
+                                <Play size={16}/> Gravar Despesas no Caixa
+                             </button>
+                          </div>
+                       </div>
+                    </div>
+                 )}
+
+                 {/* VISTA: LANÇAMENTO AVULSO COM INTEGRAÇÃO GEMINI IA */}
+                 {caixaView === 'avulso' && (
+                    <div className="max-w-2xl mx-auto space-y-6">
+                       
+                       {/* BLOCO IA GEMINI */}
+                       <div className="bg-indigo-950/20 border border-indigo-500/30 p-5 rounded-xl">
+                          <label className="text-xs text-indigo-400 font-bold uppercase mb-3 flex items-center gap-2">
+                             <Sparkles size={16}/> Lançamento Mágico com IA
+                          </label>
+                          <p className="text-sm text-indigo-200/70 mb-4">
+                             Descreva a transação naturalmente e a Inteligência Artificial preencherá os campos abaixo.
+                          </p>
+                          <div className="flex gap-3">
+                             <input 
+                               type="text" 
+                               value={magicInput} 
+                               onChange={(e) => setMagicInput(e.target.value)} 
+                               placeholder="Ex: Paguei 250 reais na conta de luz da estrutura ontem..." 
+                               className="flex-1 bg-[#0f1115] border border-indigo-500/30 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500 transition-colors" 
+                             />
+                             <button 
+                               onClick={handleMagicEntry} 
+                               disabled={magicLoading}
+                               className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+                             >
+                                {magicLoading ? <Loader2 size={16} className="animate-spin"/> : <Wand2 size={16}/>}
+                                Classificar
+                             </button>
+                          </div>
+                       </div>
+
+                       <div className="bg-[#161b22] p-8 rounded-xl border border-slate-800">
+                          <div className="flex gap-4 mb-4">
+                            <label className="flex items-center gap-2 cursor-pointer text-white text-sm">
+                              <input type="radio" checked={newTx.tipo === 'entrada'} onChange={() => setNewTx({...newTx, tipo: 'entrada'})} className="accent-emerald-500 w-4 h-4" /> Entrada (Receita)
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer text-white text-sm">
+                              <input type="radio" checked={newTx.tipo === 'saida'} onChange={() => setNewTx({...newTx, tipo: 'saida'})} className="accent-rose-500 w-4 h-4" /> Saída (Despesa)
+                            </label>
+                          </div>
+                          
+                          <div className="space-y-4">
+                             <div>
+                                <label className="text-xs text-slate-400 mb-1 block">Data</label>
+                                <input type="date" value={newTx.data} onChange={(e) => setNewTx({...newTx, data: e.target.value})} className="w-full bg-[#0f1115] border border-slate-700 rounded-md px-3 py-2 text-sm text-white outline-none" />
+                             </div>
+                             <div>
+                                <label className="text-xs text-slate-400 mb-1 block">Descrição</label>
+                                <input type="text" value={newTx.descricao} onChange={(e) => setNewTx({...newTx, descricao: e.target.value})} className="w-full bg-[#0f1115] border border-slate-700 rounded-md px-3 py-2 text-sm text-white outline-none" />
+                             </div>
+                             <div className="flex gap-4">
+                                <div className="flex-1">
+                                   <label className="text-xs text-slate-400 mb-1 block">Valor (R$)</label>
+                                   <input type="number" value={newTx.valor} onChange={(e) => setNewTx({...newTx, valor: e.target.value})} className="w-full bg-[#0f1115] border border-slate-700 rounded-md px-3 py-2 text-sm text-white outline-none" />
+                                </div>
+                                <div className="flex-1">
+                                   <label className="text-xs text-slate-400 mb-1 block">Centro de Custo</label>
+                                   <select value={newTx.categoria} onChange={(e) => setNewTx({...newTx, categoria: e.target.value})} className="w-full bg-[#0f1115] border border-slate-700 rounded-md px-3 py-2 text-sm text-white outline-none">
+                                      {newTx.tipo === 'saida' ? (
+                                         <><option>Operacional</option><option>Comercial</option><option>Administrativo</option><option>Estrutura</option><option>Tributos</option><option>Governanca</option></>
+                                      ) : (
+                                         <><option>Serviços Prestados</option><option>Aporte</option><option>Reembolso</option><option>Outras Receitas</option></>
+                                      )}
+                                   </select>
+                                </div>
+                             </div>
+                             <button onClick={handleAddAvulso} className={`w-full py-3 mt-4 text-white rounded-md text-sm font-medium transition-colors ${newTx.tipo === 'entrada' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}>
+                                Registar no Extrato
+                             </button>
+                          </div>
+                       </div>
+                    </div>
+                 )}
+
+                 {caixaView === 'extrato' && (
+                    <div className="bg-[#161b22] rounded-xl border border-slate-800 overflow-hidden">
+                       <div className="p-6 border-b border-slate-800 bg-[#1e232d] flex justify-between items-center">
+                          <h4 className="text-sm font-medium text-white">Extrato de Movimentos - {competencia}</h4>
+                          <span className="text-xs text-slate-400">{transactions.length} registos</span>
+                       </div>
+                       <table className="w-full text-left border-collapse">
+                          <thead>
+                             <tr className="border-b border-slate-800 text-xs font-medium text-slate-500 uppercase tracking-wider bg-[#0f1115]">
+                                <th className="px-6 py-3">Data</th>
+                                <th className="px-6 py-3">Descrição</th>
+                                <th className="px-6 py-3">Centro de Custo</th>
+                                <th className="px-6 py-3 text-right">Valor</th>
+                             </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/50 text-sm">
+                             {transactions.length === 0 ? (
+                               <tr><td colSpan="4" className="px-6 py-10 text-center text-slate-500">Caixa vazio neste período.</td></tr>
+                             ) : (
+                               transactions.map((t, index) => (
+                                 <tr key={t.id || index} className="hover:bg-slate-800/30">
+                                    <td className="px-6 py-3 text-slate-400 whitespace-nowrap">{t.data}</td>
+                                    <td className="px-6 py-3 font-medium text-white">{t.descricao}</td>
+                                    <td className="px-6 py-3 text-slate-400">{t.categoria}</td>
+                                    <td className={`px-6 py-3 text-right font-medium whitespace-nowrap ${t.tipo === 'entrada' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                       {t.tipo === 'entrada' ? '+' : '-'} {formatBRL(t.valor)}
+                                    </td>
+                                 </tr>
+                               ))
+                             )}
+                          </tbody>
+                       </table>
+                    </div>
+                 )}
+              </div>
+            )}
+
+            {/* TELA 4: CLIENTES (Consultas) */}
+            {activeTab === 'clientes' && (
+              <div className="bg-[#161b22] rounded-xl border border-slate-800 overflow-hidden">
+                <div className="p-6 border-b border-slate-800 flex justify-between items-center">
+                   <h4 className="text-sm font-medium text-white">Base de Clientes AFA</h4>
+                </div>
+                <table className="w-full text-left border-collapse">
+                   <thead>
+                      <tr className="border-b border-slate-800 text-xs font-medium text-slate-500 uppercase tracking-wider bg-[#0f1115]">
+                         <th className="px-6 py-3">Empresa / CNPJ</th>
+                         <th className="px-6 py-3">Contrato</th>
+                         <th className="px-6 py-3">Indicador</th>
+                      </tr>
+                   </thead>
+                   <tbody className="divide-y divide-slate-800/50 text-sm">
+                      {clients.length === 0 ? (
+                        <tr><td colSpan="3" className="px-6 py-10 text-center text-slate-500">Sem clientes. Utilize a aba Faturamento para importar.</td></tr>
+                      ) : (
+                        clients.map((c) => (
+                          <tr key={c.id} className="hover:bg-slate-800/30">
+                             <td className="px-6 py-4">
+                                <p className="font-medium text-white">{c.nome}</p>
+                                <p className="text-xs text-slate-500">{c.cnpj}</p>
+                             </td>
+                             <td className="px-6 py-4 text-slate-400">{c.plano}</td>
+                             <td className="px-6 py-4 text-slate-400">{c.responsavel || 'Direto'}</td>
+                          </tr>
+                        ))
+                      )}
+                   </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* TELA 5: CONFIGURAÇÕES */}
+            {activeTab === 'config' && (
+              <div className="animate-in fade-in duration-500 space-y-6">
+                 <div>
+                   <h2 className="text-2xl font-semibold text-white">Configurações do Sistema</h2>
+                   <p className="text-sm text-slate-400 mt-1">Gerencie os parâmetros globais, comissionamentos e acessos operacionais.</p>
+                 </div>
+
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* PERFIL E TRIBUTAÇÃO */}
+                    <div className="bg-[#161b22] p-6 rounded-xl border border-slate-800 flex flex-col">
+                       <h3 className="text-white font-medium mb-6 flex items-center gap-2"><Building2 className="text-indigo-400" size={18}/> Perfil da Agência</h3>
+                       <div className="space-y-5 flex-1">
+                          <div>
+                             <label className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1 block">Nome do Ambiente</label>
+                             <input 
+                               value={settings.nome} 
+                               onChange={e => setSettings({...settings, nome: e.target.value})} 
+                               className="w-full bg-[#0f1115] border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:border-[#b21212]" 
+                             />
+                          </div>
+                          <div>
+                             <label className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1 block">Alíquota Padrão Imposto (%)</label>
+                             <input 
+                               type="number" 
+                               value={settings.aliquotaImposto} 
+                               onChange={e => setSettings({...settings, aliquotaImposto: parseFloat(e.target.value)||0})} 
+                               className="w-full bg-[#0f1115] border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white outline-none focus:border-[#b21212]" 
+                             />
+                             <p className="text-xs text-slate-500 mt-1">Utilizado para calcular automaticamente a provisão de impostos no DRE.</p>
+                          </div>
+                       </div>
+                    </div>
+
+                    {/* GESTÃO DE PARCEIROS */}
+                    <div className="bg-[#161b22] p-6 rounded-xl border border-slate-800 flex flex-col">
+                       <div className="flex justify-between items-center mb-6">
+                          <h3 className="text-white font-medium flex items-center gap-2"><Handshake className="text-emerald-400" size={18}/> Parceiros de Negócios</h3>
+                          <button className="text-emerald-400 bg-emerald-500/10 p-1.5 rounded hover:bg-emerald-500/20 transition-colors"><Plus size={16}/></button>
+                       </div>
+                       <div className="flex-1 space-y-3 overflow-y-auto max-h-[200px] pr-2">
+                          {partners.map(p => (
+                             <div key={p.id} className="bg-[#0f1115] border border-slate-800 p-3 rounded-lg flex justify-between items-center">
+                                <div>
+                                   <p className="text-sm font-medium text-slate-200">{p.name}</p>
+                                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Comissão Fixa: {p.comissao}%</span>
+                                </div>
+                                <button className="text-slate-500 hover:text-rose-500 transition-colors"><Trash2 size={16}/></button>
+                             </div>
+                          ))}
+                       </div>
+                    </div>
+                 </div>
+
+                 {/* ZONA DE PERIGO */}
+                 <div className="bg-rose-950/10 border border-rose-900/30 p-6 rounded-xl flex items-center justify-between">
+                    <div>
+                       <h4 className="text-rose-500 font-bold text-sm mb-1">Zona de Perigo</h4>
+                       <p className="text-xs text-slate-400">Apagar toda a base de clientes, contratos e histórico de lançamentos. Ação irreversível.</p>
+                    </div>
+                    <button 
+                      onClick={() => setShowClearConfirm(true)} 
+                      className="px-6 py-2.5 bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white rounded-lg text-sm font-medium transition-colors border border-rose-500/20"
+                    >
+                      Restaurar Sistema
+                    </button>
+                 </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      </main>
+
+      {/* MODAL DE CONFIRMAÇÃO PARA LIMPAR DADOS */}
+      {showClearConfirm && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+          <div className="bg-[#161b22] w-full max-w-md rounded-xl border border-slate-800 shadow-2xl p-6">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 shrink-0">
+                <AlertCircle size={24} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Limpar Base de Dados</h3>
+                <p className="text-sm text-slate-400">Esta ação é irreversível.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-300 mb-6">
+              Tem certeza que deseja apagar <strong>todos os clientes e transações</strong> e zerar o sistema? Não será possível recuperar os dados depois.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setShowClearConfirm(false)} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm font-medium transition-colors">
+                Cancelar
+              </button>
+              <button onClick={handleClearData} className="px-4 py-2 bg-[#b21212] hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors">
+                Sim, Limpar Tudo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CFO IA GEMINI */}
+      {showAiModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+          <div className="bg-[#161b22] w-full max-w-2xl rounded-xl border border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-slate-800 bg-[#1e232d] flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                 <div className="bg-indigo-500/20 p-2 rounded-lg text-indigo-400">
+                    <Sparkles size={20} />
+                 </div>
+                 <h3 className="text-lg font-bold text-white">CFO Virtual (Análise IA)</h3>
+              </div>
+              <button onClick={() => setShowAiModal(false)} className="text-slate-400 hover:text-white transition-colors">
+                <X size={24} />
+              </button>
+            </div>
+            <div className="p-8 text-slate-300 text-sm leading-relaxed whitespace-pre-wrap max-h-[60vh] overflow-y-auto">
+              {aiText || "A analisar os seus dados financeiros..."}
+            </div>
+            <div className="p-6 border-t border-slate-800 bg-[#0f1115] flex justify-end">
+               <button onClick={() => setShowAiModal(false)} className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition-colors">
+                 Fechar Análise
+               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TOAST */}
+      {toast && (
+        <div className="fixed top-6 right-6 bg-[#1e232d] border border-slate-700 p-4 rounded-lg shadow-lg flex items-center gap-3 z-50">
+          {toast.type === 'success' ? <CheckCircle2 className="text-emerald-500" size={20}/> : <AlertCircle className="text-rose-500" size={20}/>}
+          <span className="text-sm font-medium text-white">{toast.msg}</span>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+// --- SUB-COMPONENTES ---
+
+function SidebarItem({ id, icon: Icon, label, active, onClick }) {
+  return (
+    <button 
+      onClick={() => onClick(id)}
+      className={`flex items-center gap-3 px-3 py-2.5 w-full text-left rounded-lg transition-colors ${
+        active ? 'bg-[#b21212]/10 text-[#b21212] font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+      }`}
+    >
+      <Icon size={18} />
+      <span className="text-sm">{label}</span>
+    </button>
+  );
+}
+
+function SummaryCard({ title, value, icon: Icon, color, highlight }) {
+  return (
+    <div className={`p-6 rounded-xl border ${highlight ? 'bg-[#1e232d] border-slate-700' : 'bg-[#161b22] border-slate-800'}`}>
+       <div className="flex justify-between items-start mb-4">
+          <span className="text-sm font-medium text-slate-400">{title}</span>
+          <Icon size={18} className={color} />
+       </div>
+       <h3 className="text-2xl font-semibold text-white">{value}</h3>
+    </div>
+  );
+}
+
+function KpiCard({ title, value, desc, icon: Icon, status }) {
+  const getStatusColor = () => {
+    if (status === 'good') return 'text-emerald-500';
+    if (status === 'warning') return 'text-amber-500';
+    if (status === 'danger') return 'text-rose-500';
+    return 'text-slate-300';
+  };
+
+  return (
+    <div className="p-5 rounded-xl bg-[#1e232d] border border-slate-700">
+       <div className="flex justify-between items-start mb-3">
+          <span className="text-xs font-medium text-slate-400">{title}</span>
+          <Icon size={16} className="text-slate-500" />
+       </div>
+       <h3 className={`text-xl font-bold mb-1 ${getStatusColor()}`}>{value}</h3>
+       <p className="text-[10px] text-slate-500 uppercase tracking-wider">{desc}</p>
+    </div>
+  );
+}
+
+function DetailRow({ label, value, color, bold }) {
+  return (
+    <div className="flex justify-between items-center text-sm">
+       <span className={bold ? "font-medium text-slate-300" : "text-slate-400"}>{label}</span>
+       <span className={`${bold ? "font-bold" : "font-medium"} ${color || 'text-white'}`}>{value}</span>
+    </div>
+  );
+}

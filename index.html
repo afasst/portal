@@ -1,297 +1,240 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AFA Consultoria – Gestão Inteligente em SST</title>
-    <meta name="description" content="Sua empresa blindada contra multas. Gestão inteligente de SST: PGR, PCMSO, eSocial e muito mais.">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        display: ['Sora', 'sans-serif'],
-                        body: ['Outfit', 'sans-serif']
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        :root {
-            --bg:      #f8fafc;
-            --card:    #ffffff;
-            --elem:    #f1f5f9;
-            --border:  #e2e8f0;
-            --t1:      #0f172a;
-            --t2:      #475569;
-            --t3:      #94a3b8;
-            --brand:   #b21212;
-        }
-        html.dark {
-            --bg:      #0a0a0a;
-            --card:    #141414;
-            --elem:    #1c1c1c;
-            --border:  #262626;
-            --t1:      #fafafa;
-            --t2:      #a1a1aa;
-            --t3:      #52525b;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AFA Consultoria – Gestão Inteligente em SST</title>
+  <meta name="description" content="Sua empresa blindada contra multas. Gestão inteligente de SST: PGR, PCMSO, eSocial, riscos psicossociais, perícias técnicas e treinamentos NRs." />
+  <meta property="og:title" content="AFA Consultoria SST" />
+  <meta property="og:description" content="Plataforma completa de gestão em Segurança e Saúde no Trabalho." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23b21212'/><text x='16' y='22' text-anchor='middle' fill='white' font-size='18' font-weight='900' font-style='italic'>A</text></svg>" />
 
-        *, *::before, *::after { box-sizing: border-box; margin: 0; }
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;700;800;900&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-        html, body {
-            height: 100dvh;
-            max-height: 100dvh;
-            overflow: hidden;
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { display: ['Sora', 'sans-serif'], body: ['Outfit', 'sans-serif'] },
+          colors: { afa: { DEFAULT: '#b21212', dark: '#8f0e0e' } }
         }
+      }
+    };
+  </script>
 
-        body {
-            background: var(--bg);
-            color: var(--t1);
-            font-family: 'Outfit', sans-serif;
-            display: flex;
-            flex-direction: column;
-            transition: background 0.25s, color 0.25s;
-        }
-
-        /* Glass header */
-        .glass {
-            background: rgba(255,255,255,0.75);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-        html.dark .glass {
-            background: rgba(14,14,14,0.82);
-        }
-
-        /* Cards */
-        .card {
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            transition: border-color 0.2s;
-        }
-        .card:hover {
-            border-color: var(--brand);
-        }
-
-        /* Fade-in */
-        @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(12px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .anim { opacity: 0; animation: fadeUp 0.5s ease-out forwards; }
-        .d1 { animation-delay: .05s; }
-        .d2 { animation-delay: .12s; }
-        .d3 { animation-delay: .19s; }
-        .d4 { animation-delay: .26s; }
-        .d5 { animation-delay: .33s; }
-    </style>
+  <style>
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeScale { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    .animate-scale { animation: fadeScale 0.4s ease-out forwards; }
+    .delay-1 { animation-delay: 0.05s; }
+    .delay-2 { animation-delay: 0.12s; }
+    .delay-3 { animation-delay: 0.2s; }
+    .dark body { background-color: #070707; }
+    body {
+      background:
+        radial-gradient(circle at 12% 14%, rgba(178,18,18,.18), transparent 30%),
+        radial-gradient(circle at 86% 18%, rgba(178,18,18,.10), transparent 30%),
+        #f8fafc;
+    }
+    .dark body {
+      background:
+        radial-gradient(circle at 12% 14%, rgba(178,18,18,.22), transparent 30%),
+        radial-gradient(circle at 86% 18%, rgba(178,18,18,.12), transparent 30%),
+        #070707;
+    }
+  </style>
 </head>
-<body>
 
-<!-- ═══ HEADER ═══ -->
-<header class="glass sticky top-0 z-50 shrink-0" style="border-bottom:1px solid var(--border)">
-    <div class="max-w-screen-xl mx-auto px-6 lg:px-10 h-14 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--brand)">
-                <span class="text-white font-black italic text-sm">A</span>
-            </div>
-            <span class="font-bold tracking-tight font-display text-lg">AFA <span style="color:var(--brand)">SST</span></span>
+<body class="min-h-dvh flex flex-col font-body text-[#0f172a] dark:text-[#fafafa]">
+  <header class="sticky top-0 z-30 border-b border-[#e2e8f0] dark:border-[#27272a] bg-white/80 dark:bg-[#070707]/80 backdrop-blur-xl shrink-0">
+    <div class="max-w-screen-xl mx-auto px-5 lg:px-8 h-14 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3 no-underline text-inherit">
+        <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-black italic text-sm bg-afa">A</span>
+        <div class="leading-tight">
+          <span class="font-display font-extrabold tracking-tight text-base">AFA <span class="text-afa">SST</span></span>
+          <span class="hidden sm:block text-[10px] uppercase tracking-[.2em] text-zinc-400 dark:text-zinc-500">Consultoria e Plataforma</span>
         </div>
-        <button id="theme-toggle" aria-label="Alternar tema"
-                class="p-2 rounded-lg transition-colors" style="color:var(--t3)"
-                onmouseenter="this.style.background='var(--elem)'" onmouseleave="this.style.background=''">
-            <svg class="w-4 h-4 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-            </svg>
-            <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
-            </svg>
+      </a>
+
+      <div class="hidden md:flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
+          <i class="ph ph-map-pin text-afa"></i> Atendimento Nacional
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
+          <i class="ph ph-shield-check text-emerald-500"></i> +20 anos sem multas
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="theme-toggle" class="w-9 h-9 rounded-lg flex items-center justify-center bg-zinc-100 dark:bg-zinc-800 hover:border-afa border border-transparent transition-colors" aria-label="Alternar tema">
+          <i class="ph ph-sun hidden dark:inline text-base"></i>
+          <i class="ph ph-moon dark:hidden text-base"></i>
         </button>
+        <a href="login.html" class="hidden sm:inline-flex h-9 px-4 rounded-lg items-center justify-center font-bold text-xs text-white bg-afa hover:bg-afa-dark transition-colors shadow-lg shadow-afa/25 no-underline">Entrar</a>
+      </div>
     </div>
-</header>
+  </header>
 
-<!-- ═══ MAIN ═══ -->
-<main class="flex-1 min-h-0 overflow-hidden">
-    <div class="max-w-screen-xl mx-auto h-full px-5 lg:px-10 py-4
-                grid grid-rows-[1fr_auto] gap-3">
+  <main class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-screen-xl grid lg:grid-cols-[1.1fr_0.9fr] gap-4 lg:gap-6">
 
-        <!-- Row principal -->
-        <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-3 min-h-0">
+      <!-- Coluna Esquerda: Hero -->
+      <section class="rounded-3xl bg-white/90 dark:bg-[#111]/90 border border-[#e2e8f0] dark:border-[#27272a] shadow-xl p-6 lg:p-8 xl:p-10 flex flex-col justify-between animate-fade-in">
+        <div>
+          <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[.18em] mb-5 bg-afa/10 text-afa">
+            <span class="w-1.5 h-1.5 rounded-full animate-pulse bg-afa"></span>
+            Gestão inteligente em SST
+          </div>
 
-            <!-- HERO -->
-            <section class="card p-6 lg:p-10 flex flex-col justify-between anim d1">
-                <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-widest mb-5"
-                         style="background:rgba(178,18,18,0.08);color:var(--brand)">
-                        <span class="w-1.5 h-1.5 rounded-full animate-pulse" style="background:var(--brand)"></span>
-                        Atendimento Nacional
-                    </div>
+          <h1 class="font-display font-extrabold tracking-tight leading-[1.02] mb-4" style="font-size: clamp(2rem, 4.2vw, 4rem);">
+            Sua empresa <span class="text-afa">blindada</span><br class="hidden sm:block" /> contra multas.
+          </h1>
 
-                    <h1 class="font-display font-extrabold leading-[1.1] mb-4"
-                        style="font-size:clamp(2rem,3.5vw,3rem)">
-                        Sua empresa<br>
-                        <span style="color:var(--brand)">blindada</span><br>
-                        contra multas.
-                    </h1>
+          <p class="text-sm lg:text-base leading-relaxed max-w-xl mb-5 text-zinc-500 dark:text-zinc-400">
+            Portal AFA para clientes, parceiros e trabalhadores: PGR, PCMSO, ASOs, eSocial, treinamentos NRs e controle de pendências em um só lugar.
+          </p>
 
-                    <p class="text-sm leading-relaxed max-w-md" style="color:var(--t2)">
-                        Gestão inteligente de SST — PGR, PCMSO, eSocial S-2210/20/40.
-                        Proteja juridicamente sua empresa e automatize o compliance.
-                    </p>
-                </div>
-
-                <!-- CTA WhatsApp -->
-                <div class="flex flex-col sm:flex-row gap-3 mt-6">
-                    <a id="cta-whatsapp"
-                       href="https://wa.me/5521995568802?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20AFA%20SST."
-                       target="_blank" rel="noopener"
-                       class="inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-xl font-bold text-white text-sm transition-colors"
-                       style="background:var(--brand)"
-                       onmouseenter="this.style.background='#9a0f0f'" onmouseleave="this.style.background='var(--brand)'">
-                        <i class="ph ph-whatsapp-logo text-xl"></i>
-                        Falar com Especialista
-                    </a>
-                </div>
-
-                <!-- Credenciais -->
-                <div class="mt-5 flex items-center gap-4 flex-wrap">
-                    <div class="flex items-center gap-2 text-xs" style="color:var(--t3)">
-                        <i class="ph ph-shield-check text-green-500 text-sm"></i>
-                        <span>+20 anos sem multas registradas</span>
-                    </div>
-                    <div class="hidden sm:block h-3 w-px" style="background:var(--border)"></div>
-                    <div class="flex items-center gap-2 text-xs" style="color:var(--t3)">
-                        <i class="ph ph-medal text-amber-500 text-sm"></i>
-                        <span>Eng. Maxinei Pessanha · Referência em Riscos Psicossociais</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- COLUNA DIREITA -->
-            <div class="grid grid-rows-3 gap-3 min-h-0">
-
-                <!-- Card 1 – Portal -->
-                <a href="login.html" class="card p-5 flex flex-col justify-between anim d2 group">
-                    <div>
-                        <div class="w-9 h-9 rounded-lg flex items-center justify-center mb-3"
-                             style="background:rgba(178,18,18,0.08)">
-                            <i class="ph ph-lock-key text-lg" style="color:var(--brand)"></i>
-                        </div>
-                        <p class="font-display font-bold text-sm">Portal do Cliente</p>
-                        <p class="text-xs mt-0.5" style="color:var(--t3)">Gestão SST · EAD · eSocial</p>
-                    </div>
-                    <div class="mt-3 flex items-center justify-between rounded-lg px-4 py-2.5 text-white text-xs font-bold transition-colors"
-                         style="background:var(--brand)">
-                        Entrar agora
-                        <i class="ph ph-arrow-right text-sm group-hover:translate-x-0.5 transition-transform"></i>
-                    </div>
-                </a>
-
-                <!-- Card 2 – WhatsApp -->
-                <a href="https://wa.me/5521995568802" target="_blank" rel="noopener"
-                   class="card p-5 flex flex-col justify-between anim d3 group">
-                    <div>
-                        <div class="flex items-center gap-2.5 mb-2">
-                            <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(37,211,102,0.08)">
-                                <i class="ph ph-whatsapp-logo text-lg" style="color:#25d366"></i>
-                            </div>
-                            <div>
-                                <p class="font-bold text-sm">Contato Direto</p>
-                                <p class="text-xs" style="color:var(--t3)">Resposta em minutos</p>
-                            </div>
-                        </div>
-                        <p class="text-xs leading-relaxed" style="color:var(--t2)">
-                            Dúvidas, orçamentos ou suporte — nossa equipe atende rapidamente.
-                        </p>
-                    </div>
-                    <div class="mt-3 flex items-center justify-between rounded-lg px-4 py-2.5 text-white text-xs font-bold transition-colors"
-                         style="background:#25d366">
-                        Chamar no WhatsApp
-                        <i class="ph ph-arrow-up-right text-sm group-hover:translate-x-0.5 transition-transform"></i>
-                    </div>
-                </a>
-
-                <!-- Card 3 – Parceiros -->
-                <div class="card p-5 flex flex-col justify-between anim d4">
-                    <div>
-                        <div class="flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-widest" style="color:var(--brand)">
-                            <i class="ph ph-handshake text-sm"></i>
-                            Canal Parceiros
-                        </div>
-                        <p class="font-display font-bold text-sm">Contadores &amp; ADMs</p>
-                        <p class="text-xs mt-0.5 leading-relaxed" style="color:var(--t3)">
-                            Monitore seus clientes, evite problemas no fechamento da folha.
-                        </p>
-                    </div>
-                    <a href="https://wa.me/5521995568802?text=Quero%20ser%20parceiro%20AFA!"
-                       target="_blank" rel="noopener"
-                       class="mt-3 text-xs font-bold flex items-center gap-1 transition-opacity hover:opacity-70"
-                       style="color:var(--brand)">
-                        Quero ser Parceiro <i class="ph ph-arrow-right text-xs"></i>
-                    </a>
-                </div>
-            </div>
+          <div class="grid sm:grid-cols-2 gap-3 max-w-xl">
+            <a href="login.html" class="rounded-2xl px-5 py-3.5 lg:py-4 no-underline flex items-center justify-between gap-4 group text-white bg-afa hover:bg-afa-dark transition-all shadow-lg shadow-afa/25">
+              <span>
+                <strong class="block text-base lg:text-lg">Acessar plataforma</strong>
+                <small class="block opacity-80 mt-0.5 text-[11px]">Entrar no sistema AFA</small>
+              </span>
+              <i class="ph ph-arrow-right text-2xl group-hover:translate-x-1 transition-transform"></i>
+            </a>
+            <a href="https://wa.me/5521995568802?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20AFA%20SST." target="_blank" rel="noopener" class="rounded-2xl px-5 py-3.5 lg:py-4 no-underline flex items-center justify-between gap-4 group border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa text-inherit transition-colors">
+              <span>
+                <strong class="block text-base lg:text-lg">Falar conosco</strong>
+                <small class="block mt-0.5 text-[11px] text-zinc-400">Orçamento, dúvidas ou suporte</small>
+              </span>
+              <i class="ph ph-whatsapp-logo text-2xl group-hover:scale-110 transition-transform text-[#25d366]"></i>
+            </a>
+          </div>
         </div>
 
-        <!-- Barra inferior – Serviços -->
-        <section class="card px-5 py-3 anim d5 shrink-0">
-            <div class="flex items-center gap-5 flex-wrap md:flex-nowrap">
-                <span class="flex items-center gap-2 text-xs font-bold uppercase tracking-widest shrink-0" style="color:var(--brand)">
-                    <i class="ph ph-star text-sm"></i> Nossos Serviços
-                </span>
-                <div class="hidden md:block h-4 w-px" style="background:var(--border)"></div>
-                <div class="flex flex-wrap gap-2 w-full">
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--elem)">
-                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white" style="background:var(--brand)">1</span>
-                        PGR, PCMSO &amp; eSocial
-                    </div>
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--elem)">
-                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white" style="background:var(--brand)">2</span>
-                        Riscos Psicossociais
-                    </div>
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--elem)">
-                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white" style="background:var(--brand)">3</span>
-                        Perícias Técnicas
-                    </div>
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--elem)">
-                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white" style="background:var(--brand)">4</span>
-                        Diagnóstico SST
-                    </div>
-                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--elem)">
-                        <span class="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white" style="background:var(--brand)">5</span>
-                        EAD Treinamentos NRs
-                    </div>
-                    <span class="ml-auto text-[10px] self-center hidden lg:block" style="color:var(--t3)">
-                        © 2025 AFA Consultoria
-                    </span>
-                </div>
+        <div class="grid sm:grid-cols-3 gap-2 mt-5">
+          <div class="rounded-2xl p-3 border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa transition-colors">
+            <i class="ph ph-shield-check text-xl text-emerald-500"></i>
+            <p class="font-bold text-sm mt-1 mb-0">Proteção jurídica</p>
+            <p class="text-xs mt-0.5 text-zinc-400">Gestão preventiva de multas e passivos.</p>
+          </div>
+          <div class="rounded-2xl p-3 border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa transition-colors">
+            <i class="ph ph-medal text-xl text-amber-500"></i>
+            <p class="font-bold text-sm mt-1 mb-0">Referência técnica</p>
+            <p class="text-xs mt-0.5 text-zinc-400">Riscos psicossociais e perícias.</p>
+          </div>
+          <div class="rounded-2xl p-3 border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa transition-colors">
+            <i class="ph ph-lightning text-xl text-afa"></i>
+            <p class="font-bold text-sm mt-1 mb-0">Operação simples</p>
+            <p class="text-xs mt-0.5 text-zinc-400">Tudo em um só lugar.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coluna Direita: Acesso por Perfil + Serviços -->
+      <aside class="flex flex-col gap-4 animate-fade-in delay-2">
+        <div class="rounded-3xl bg-white/90 dark:bg-[#111]/90 border border-[#e2e8f0] dark:border-[#27272a] shadow-xl p-6 lg:p-7 flex-1">
+          <div class="flex items-center justify-between gap-4 mb-5">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-[.18em] mb-1 text-afa">Acesso rápido</p>
+              <h2 class="font-display font-extrabold text-2xl">Seu perfil</h2>
             </div>
-        </section>
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center bg-afa/10 text-afa">
+              <i class="ph ph-fingerprint text-2xl"></i>
+            </div>
+          </div>
 
+          <div class="grid gap-3">
+            <a href="login.html" class="rounded-2xl p-4 flex items-center gap-3 no-underline group border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa text-inherit transition-all">
+              <span class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"><i class="ph ph-buildings text-xl"></i></span>
+              <span class="flex-1 min-w-0">
+                <strong class="text-base">Cliente</strong>
+                <p class="text-xs m-0 truncate text-zinc-400">Documentos, ASOs e eSocial</p>
+              </span>
+              <i class="ph ph-arrow-right group-hover:translate-x-1 transition-transform text-afa"></i>
+            </a>
+
+            <a href="login.html" class="rounded-2xl p-4 flex items-center gap-3 no-underline group border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa text-inherit transition-all">
+              <span class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"><i class="ph ph-user-circle text-xl"></i></span>
+              <span class="flex-1 min-w-0">
+                <strong class="text-base">Trabalhador</strong>
+                <p class="text-xs m-0 truncate text-zinc-400">Treinamentos e certificados</p>
+              </span>
+              <i class="ph ph-arrow-right group-hover:translate-x-1 transition-transform text-afa"></i>
+            </a>
+
+            <a href="https://wa.me/5521995568802?text=Quero%20ser%20parceiro%20AFA!" target="_blank" rel="noopener" class="rounded-2xl p-4 flex items-center gap-3 no-underline group border border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50 dark:bg-zinc-900 hover:border-afa text-inherit transition-all">
+              <span class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"><i class="ph ph-handshake text-xl"></i></span>
+              <span class="flex-1 min-w-0">
+                <strong class="text-base">Contadores & ADMs</strong>
+                <p class="text-xs m-0 truncate text-zinc-400">Solicitar parceria com a AFA</p>
+              </span>
+              <i class="ph ph-arrow-up-right group-hover:translate-x-1 transition-transform text-afa"></i>
+            </a>
+
+            <a href="parceiro.html" class="rounded-2xl p-4 flex items-center gap-3 no-underline group border border-dashed border-[#e2e8f0] dark:border-[#27272a] bg-zinc-50/50 dark:bg-zinc-900/50 hover:border-emerald-500 text-inherit transition-all">
+              <span class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"><i class="ph ph-handshake text-xl"></i></span>
+              <span class="flex-1 min-w-0">
+                <strong class="text-base">Parceiro AFA</strong>
+                <p class="text-xs m-0 truncate text-zinc-400">Acessar carteira de clientes</p>
+              </span>
+              <i class="ph ph-arrow-right group-hover:translate-x-1 transition-transform text-emerald-500"></i>
+            </a>
+          </div>
+        </div>
+
+        <div class="rounded-3xl bg-white/90 dark:bg-[#111]/90 border border-[#e2e8f0] dark:border-[#27272a] shadow-xl p-5 lg:p-6 animate-fade-in delay-3">
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <span class="text-xs font-bold uppercase tracking-[.16em] text-afa flex items-center gap-2">
+              <i class="ph ph-star"></i> Serviços SST
+            </span>
+            <span class="text-[11px] text-zinc-400 dark:text-zinc-500">Completo</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">PGR</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">PCMSO</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">eSocial</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">Riscos psicossociais</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">Perícias técnicas</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">Diagnóstico SST</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800">EAD NRs</span>
+          </div>
+        </div>
+      </aside>
     </div>
-</main>
+  </main>
 
-<script>
-    const html   = document.documentElement;
+  <footer class="border-t border-[#e2e8f0] dark:border-[#27272a] bg-white/60 dark:bg-[#070707]/60 backdrop-blur-xl shrink-0">
+    <div class="max-w-screen-xl mx-auto px-5 lg:px-8 py-3 flex items-center justify-between gap-3 text-xs text-zinc-400">
+      <div class="flex items-center gap-2 min-w-0">
+        <i class="ph ph-shield-star text-afa shrink-0"></i>
+        <span class="truncate">AFA Consultoria em SST · Proteção, compliance e gestão ocupacional</span>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="mailto:contato@afaconsultoria.com.br" class="hover:text-afa transition-colors"><i class="ph ph-envelope"></i></a>
+        <a href="https://wa.me/5521995568802" target="_blank" rel="noopener" class="hover:text-afa transition-colors"><i class="ph ph-whatsapp-logo"></i></a>
+        <span class="hidden sm:inline">© 2026 AFA Consultoria</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const html = document.documentElement;
     const toggle = document.getElementById('theme-toggle');
-
     const saved = localStorage.getItem('afa_theme');
+
     if (saved === 'light') html.classList.remove('dark');
     else html.classList.add('dark');
 
     toggle.addEventListener('click', () => {
-        html.classList.toggle('dark');
-        localStorage.setItem('afa_theme', html.classList.contains('dark') ? 'dark' : 'light');
+      html.classList.toggle('dark');
+      localStorage.setItem('afa_theme', html.classList.contains('dark') ? 'dark' : 'light');
     });
-</script>
+  </script>
 </body>
 </html>

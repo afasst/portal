@@ -1,0 +1,356 @@
+<div class="space-y-6">
+    <div class="flex gap-6 border-b border-surface-border pb-2 overflow-x-auto">
+        <button onclick="showDocTab('pgr', this)" class="doc-tab sub-tab active text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">PGR</button>
+        <button onclick="showDocTab('pcmso', this)" class="doc-tab sub-tab text-xs font-bold uppercase text-content-muted hover:text-content-primary whitespace-nowrap">PCMSO</button>
+    </div>
+
+    <div id="doc-pgr" class="doc-content space-y-4">
+        <div id="pgr-list-view" class="space-y-4">
+            <div class="flex flex-wrap gap-4 items-center bg-surface-element/50 p-4 rounded-xl border border-surface-border shadow-sm">
+                <select id="filtro-pgr-empresa" class="input-field px-4 py-3 rounded-xl text-sm w-72 border-surface-border font-bold text-content-primary" onchange="AFAAdmin.DocumentosModule.onEmpresaChange()">
+                    <option value="">1. Selecione a Empresa Cliente</option>
+                </select>
+
+                <div class="h-8 w-px bg-surface-border hidden md:block"></div>
+                
+                <button onclick="AFAAdmin.DocumentosModule.iniciarPGRComIA()" id="btn-pgr-ia" class="px-6 py-3 bg-gradient-to-r from-yellow-500 to-amber-600 text-white text-xs font-black uppercase tracking-wider rounded-xl hover:shadow-lg hover:shadow-yellow-500/20 transition-all flex items-center gap-2">
+                    <i class="ph-fill ph-magic-wand text-lg animate-pulse"></i> Gerar PGR 1-Click (IA)
+                </button>
+
+                <button onclick="AFAAdmin.DocumentosModule.iniciarElaboracao()" class="px-4 py-3 bg-surface-card text-content-primary border border-surface-border text-xs font-bold uppercase rounded-xl hover:border-afa-brand transition-colors flex items-center gap-2">
+                    <i class="ph ph-gear"></i> Elaboração Manual
+                </button>
+            </div>
+            
+            <div id="pgr-ia-loading" class="hidden card p-16 flex flex-col items-center justify-center text-center w-full min-h-[400px]">
+                <div class="relative w-32 h-32 mb-8">
+                    <div class="absolute inset-0 border-4 border-dashed border-amber-500/30 rounded-full animate-[spin_4s_linear_infinite]"></div>
+                    <div class="absolute inset-2 border-4 border-amber-500/10 rounded-full animate-[spin_3s_reverse_linear_infinite]"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-amber-500">
+                        <i class="ph-fill ph-brain text-5xl animate-bounce"></i>
+                    </div>
+                </div>
+                <h3 class="text-xl font-black tracking-tight mb-2">Motor de Engenharia AFA (IA) Executando...</h3>
+                <p class="text-sm font-bold text-amber-500 max-w-md" id="pgr-ia-status">Analisando segmento da empresa na base de dados...</p>
+            </div>
+            
+            <div id="pgr-document-list" class="space-y-4 pt-4 border-t border-surface-border">
+                <label class="px-4 py-2 bg-afa-brand text-white text-xs font-bold uppercase rounded-lg cursor-pointer hover:bg-afa-brand-hover">
+                    <i class="ph ph-upload-simple mr-1"></i> Importar PDF
+                    <input type="file" accept=".pdf" class="hidden" onchange="AFAAdmin.SSOModule.importarPGR(event)">
+                </label>
+            </div>
+            <div id="lista-pgr" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="p-8 text-center text-content-muted col-span-3">Selecione uma empresa para ver os documentos</div>
+            </div>
+        </div>
+
+        <div id="pgr-elaboration-view" class="hidden space-y-8 animate-fade-in-up">
+            <div class="flex items-center justify-between border-b border-surface-border pb-6">
+                <div class="flex items-center gap-4">
+                    <button onclick="AFAAdmin.DocumentosModule.voltarParaLista()" class="w-10 h-10 flex items-center justify-center bg-surface-element hover:bg-afa-brand hover:text-white rounded-xl transition-all shadow-sm">
+                        <i class="ph ph-arrow-left text-xl"></i>
+                    </button>
+                    <div>
+                        <h3 class="font-black text-2xl tracking-tighter" id="pgr-empresa-nome">Gestão de Engenharia</h3>
+                        <p class="text-xs text-content-muted font-bold uppercase tracking-widest flex items-center gap-1">
+                            <i class="ph ph-fingerprint text-afa-brand"></i> Compliance NR1 e eSocial
+                        </p>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="AFAAdmin.DocumentosModule.gerarPDFInventario()" class="px-6 py-2.5 bg-surface-card text-content-primary border border-surface-border text-xs font-black uppercase rounded-xl hover:border-afa-brand transition-all flex items-center gap-2">
+                        <i class="ph ph-file-pdf"></i> PDF Inventário
+                    </button>
+                    <button onclick="AFAAdmin.DocumentosModule.gerarPDFPlanoAcao()" class="px-6 py-2.5 bg-afa-brand text-white text-xs font-black uppercase rounded-xl hover:shadow-lg hover:shadow-afa-brand/30 transition-all flex items-center gap-2">
+                        <i class="ph ph-shield-check"></i> PDF Plano de Ação
+                    </button>
+                </div>
+            </div>
+
+            <div id="pgr-wizard-container" class="space-y-8">
+                <div class="flex items-center justify-center mb-12">
+                    <div class="flex items-center w-full max-w-2xl px-4">
+                        <div class="flex flex-col items-center flex-1 relative">
+                            <div id="wizard-step-1-circle" class="w-10 h-10 rounded-full bg-afa-brand text-white flex items-center justify-center font-black z-10 shadow-lg shadow-afa-brand/20">1</div>
+                            <p class="text-[10px] font-black uppercase mt-2 text-afa-brand">Escopo</p>
+                        </div>
+                        <div class="h-1 flex-1 bg-surface-border -mt-4 mx-[-10px] z-0">
+                            <div id="wizard-progress-bar" class="h-full bg-afa-brand transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <div class="flex flex-col items-center flex-1 relative">
+                            <div id="wizard-step-2-circle" class="w-10 h-10 rounded-full bg-surface-element text-content-muted flex items-center justify-center font-black z-10 border border-surface-border">2</div>
+                            <p class="text-[10px] font-black uppercase mt-2 text-content-muted">Riscos</p>
+                        </div>
+                        <div class="h-1 flex-1 bg-surface-border -mt-4 mx-[-10px] z-0"></div>
+                        <div class="flex flex-col items-center flex-1 relative">
+                            <div id="wizard-step-3-circle" class="w-10 h-10 rounded-full bg-surface-element text-content-muted flex items-center justify-center font-black z-10 border border-surface-border">3</div>
+                            <p class="text-[10px] font-black uppercase mt-2 text-content-muted">Inventário</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="wizard-step-1" class="space-y-6">
+                    <div class="flex justify-between items-center bg-surface-element/30 p-6 rounded-2xl border border-surface-border">
+                        <div>
+                            <h4 class="font-black text-xl flex items-center gap-2">
+                                <i class="ph ph-factory text-afa-brand"></i> Estrutura Operacional (GHE)
+                            </h4>
+                            <p class="text-sm text-content-muted font-bold">Defina os setores e os cargos/funções com CBO e Atividades.</p>
+                        </div>
+                        <button onclick="AFAAdmin.DocumentosModule.wizardAdicionarGhe()" class="btn-primary py-2 px-4 text-xs">
+                            <i class="ph ph-plus-circle"></i> Adicionar Setor
+                        </button>
+                    </div>
+                    <div id="wizard-ghe-list" class="grid grid-cols-1 gap-6">
+                    </div>
+                    <div class="flex justify-end pt-6">
+                        <button onclick="AFAAdmin.DocumentosModule.wizardProsseguirPasso2()" class="btn-primary py-3 px-8 text-sm font-black flex items-center gap-2 shadow-xl shadow-afa-brand/20">
+                            Mapear Riscos <i class="ph ph-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="wizard-step-2" class="hidden space-y-6">
+                    <div class="bg-surface-element/30 p-6 rounded-2xl border border-surface-border">
+                        <h4 class="font-black text-xl flex items-center gap-2">
+                            <i class="ph ph-warning-diamond text-afa-brand"></i> Mapeamento de Perigos
+                        </h4>
+                        <p class="text-sm text-content-muted font-bold">Confirme os riscos identificados para cada combinação Setor x Cargo.</p>
+                    </div>
+                    <div id="wizard-risk-mapping" class="grid grid-cols-1 gap-4">
+                    </div>
+                    <div class="flex justify-between pt-6">
+                        <button onclick="AFAAdmin.DocumentosModule.wizardVoltarPasso1()" class="px-6 py-3 border border-surface-border text-xs font-black uppercase rounded-xl hover:bg-surface-element transition-all">
+                            <i class="ph ph-arrow-left"></i> Voltar ao Escopo
+                        </button>
+                        <button onclick="AFAAdmin.DocumentosModule.wizardFinalizar()" class="btn-primary py-3 px-8 text-sm font-black flex items-center gap-2 shadow-xl shadow-afa-brand/20">
+                            Gerar Inventário Final <i class="ph ph-check-circle"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pgr-dashboard-content" class="hidden space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="pgr-kpis">
+                    <div class="card p-4 border-l-4 border-afa-brand">
+                        <p class="text-[10px] font-black text-content-muted uppercase mb-1">Riscos Críticos</p>
+                        <p id="pgr-kpi-criticos" class="text-2xl font-black text-afa-brand">0</p>
+                    </div>
+                    <div class="card p-4 border-l-4 border-yellow-500">
+                        <p class="text-[10px] font-black text-content-muted uppercase mb-1">Ações Pendentes</p>
+                        <p id="pgr-kpi-acoes" class="text-2xl font-black text-yellow-500">0</p>
+                    </div>
+                    <div class="card p-4 border-l-4 border-blue-500">
+                        <p class="text-[10px] font-black text-content-muted uppercase mb-1">GHEs Mapeados</p>
+                        <p id="pgr-kpi-ghes" class="text-2xl font-black text-blue-500">0</p>
+                    </div>
+                    <div class="card p-4 border-l-4 border-green-500">
+                        <p class="text-[10px] font-black text-content-muted uppercase mb-1">Score Médio</p>
+                        <p id="pgr-kpi-score" class="text-2xl font-black text-green-500">0</p>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="flex justify-between items-center bg-surface-element/30 p-4 rounded-xl border border-surface-border">
+                        <div>
+                            <h4 class="font-black text-lg flex items-center gap-2">
+                                <i class="ph ph-list-checks text-afa-brand"></i> 1. Inventário de Riscos (NR1)
+                            </h4>
+                            <p class="text-xs text-content-muted font-bold">Classificação 3x3 (Somatória)</p>
+                        </div>
+                        <button onclick="AFAAdmin.DocumentosModule.adicionarLinhaInventario()" class="px-4 py-2 bg-afa-brand/10 text-afa-brand text-[10px] font-black uppercase rounded-lg border border-afa-brand/20 hover:bg-afa-brand hover:text-white transition-all flex items-center gap-1">
+                            <i class="ph ph-plus-circle"></i> Adicionar Risco Manual
+                        </button>
+                    </div>
+                    
+                    <div id="pgr-inventario-cards" class="grid grid-cols-1 gap-6">
+                        <div class="p-12 text-center text-content-muted bg-surface-element/10 rounded-2xl border-2 border-dashed border-surface-border">
+                            Aguardando carregamento dos dados...
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-6 pt-4">
+                    <div class="flex justify-between items-center bg-surface-element/30 p-4 rounded-xl border border-surface-border">
+                        <div>
+                            <h4 class="font-black text-lg flex items-center gap-2">
+                                <i class="ph ph-shield-check text-afa-brand"></i> 2. Plano de Ação (5W2H)
+                            </h4>
+                            <p class="text-xs text-content-muted font-bold text-uppercase tracking-wide">Priorização via Matriz GUT</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="AFAAdmin.DocumentosModule.salvarPlanoAcao()" class="px-4 py-2 border border-surface-border text-[10px] font-black uppercase rounded-lg hover:bg-surface-element transition-all flex items-center gap-2 text-content-primary">
+                                <i class="ph ph-floppy-disk text-lg"></i> Salvar Alterações
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="card rounded-2xl overflow-hidden border border-surface-border bg-surface-card shadow-xl shadow-black/20">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left min-w-[1000px]">
+                                <thead class="bg-surface-element/50 text-content-muted font-black text-[10px] uppercase border-b border-surface-border">
+                                    <tr>
+                                        <th class="p-4 w-48">Risco Origem</th>
+                                        <th class="p-4">O que deve ser feito?</th>
+                                        <th class="p-4 w-48">Responsável</th>
+                                        <th class="p-4 w-36 text-center">Prazo</th>
+                                        <th class="p-4 w-12 text-center">G</th>
+                                        <th class="p-4 w-12 text-center">U</th>
+                                        <th class="p-4 w-12 text-center">T</th>
+                                        <th class="p-4 w-24 text-center">Prioridade</th>
+                                        <th class="p-4 w-40 text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabela-plano-body" class="divide-y divide-surface-border/50">
+                                    <tr><td colspan="9" class="p-12 text-center text-content-muted font-bold">Gere o inventário para priorizar ações automáticas.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="doc-pcmso" class="doc-content hidden space-y-6">
+        <div id="pcmso-dashboard-overview" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="card p-4 border-l-4 border-red-500 bg-surface-card/50">
+                <p class="text-[10px] font-black uppercase text-content-muted mb-1">Exames Vencidos</p>
+                <div class="flex items-end justify-between">
+                    <h3 class="text-2xl font-black text-red-500" id="pcmso-kpi-vencidos">--</h3>
+                    <i class="ph ph-warning-circle text-red-500/20 text-3xl"></i>
+                </div>
+            </div>
+            <div class="card p-4 border-l-4 border-yellow-500 bg-surface-card/50">
+                <p class="text-[10px] font-black uppercase text-content-muted mb-1">Próximos 30 Dias</p>
+                <div class="flex items-end justify-between">
+                    <h3 class="text-2xl font-black text-yellow-500" id="pcmso-kpi-proximos">--</h3>
+                    <i class="ph ph-calendar-check text-yellow-500/20 text-3xl"></i>
+                </div>
+            </div>
+            <div class="card p-4 border-l-4 border-emerald-500 bg-surface-card/50">
+                <p class="text-[10px] font-black uppercase text-content-muted mb-1">Conformidade Clínica</p>
+                <div class="flex items-end justify-between">
+                    <h3 class="text-2xl font-black text-emerald-500" id="pcmso-kpi-conformidade">--%</h3>
+                    <i class="ph ph-check-circle text-emerald-500/20 text-3xl"></i>
+                </div>
+            </div>
+            <div class="card p-4 border-l-4 border-afa-brand bg-surface-card/50">
+                <p class="text-[10px] font-black uppercase text-content-muted mb-1">ASOs Inaptos</p>
+                <div class="flex items-end justify-between">
+                    <h3 class="text-2xl font-black text-afa-brand" id="pcmso-kpi-inaptos">--</h3>
+                    <i class="ph ph-users-three text-afa-brand/20 text-3xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <div id="pcmso-list-view" class="space-y-4">
+            <div class="flex flex-wrap gap-4 items-center justify-between bg-surface-card/30 p-6 rounded-2xl border border-surface-border">
+                <div class="flex gap-4 items-center">
+                    <div class="w-12 h-12 bg-afa-brand/10 rounded-xl flex items-center justify-center">
+                        <i class="ph ph-stethoscope text-afa-brand text-2xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-black text-sm uppercase">Gestão de Saúde Ocupacional</h4>
+                        <p class="text-xs text-content-muted">Selecione uma empresa para gerenciar o PCMSO e ASOs.</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <select id="filtro-pcmso-empresa" class="input-field px-4 py-2 rounded-xl text-sm w-64" onchange="AFAAdmin.DocumentosModule.onEmpresaChangePCMSO()">
+                        <option value="">Selecione a Empresa</option>
+                    </select>
+                    <button onclick="AFAAdmin.DocumentosModule.iniciarElaboracaoPCMSO()" class="px-6 py-2.5 bg-afa-brand text-white text-xs font-bold rounded-xl hover:shadow-lg hover:shadow-afa-brand/20 transition-all flex items-center gap-2">
+                        Configurar Quadro Médico
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="pcmso-elaboration-view" class="hidden space-y-6 animate-fade-in-up">
+            <div class="flex items-center justify-between border-b border-surface-border pb-4">
+                <div class="flex items-center gap-4">
+                    <button onclick="AFAAdmin.DocumentosModule.voltarParaListaPCMSO()" class="w-10 h-10 flex items-center justify-center hover:bg-surface-element rounded-xl transition">
+                        <i class="ph ph-arrow-left text-xl"></i>
+                    </button>
+                    <div>
+                        <h3 class="font-black text-lg uppercase tracking-tight" id="pcmso-empresa-nome text-afa-brand">Gestão Médica</h3>
+                        <p class="text-xs text-content-muted">Elaboração técnica da Matriz de Exames Complementares</p>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="AFAAdmin.DocumentosModule.gerarPDFPCMSO()" class="px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl hover:shadow-lg transition flex items-center gap-2">
+                        <i class="ph-fill ph-file-pdf"></i> Emitir PCMSO
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex gap-1 bg-surface-element/50 p-1 rounded-xl w-fit">
+                <button onclick="AFAAdmin.DocumentosModule.switchPCMSOTab('matriz')" id="tab-pcmso-matriz" class="px-6 py-2 rounded-lg text-xs font-black uppercase transition-all bg-afa-brand text-white shadow-lg">1. Matriz de Exames</button>
+                <button onclick="AFAAdmin.DocumentosModule.switchPCMSOTab('coordenacao')" id="tab-pcmso-coordenacao" class="px-6 py-2 rounded-lg text-xs font-black uppercase transition-all text-content-muted hover:bg-surface-element">2. Coordenação NR7</button>
+            </div>
+
+            <div id="pcmso-tab-content-matriz" class="space-y-6">
+                <div class="bg-surface-element/20 p-6 rounded-2xl border border-dashed border-afa-brand/30 text-center" id="pcmso-import-area">
+                    <div class="max-w-md mx-auto">
+                        <i class="ph ph-magic-wand text-3xl text-afa-brand mb-3"></i>
+                        <h4 class="font-black text-sm uppercase mb-1">Sincronizar com o PGR</h4>
+                        <p class="text-xs text-content-muted mb-4">O sistema analisará os GHEs e Riscos mapeados na Engenharia para sugerir os exames complementares ideais.</p>
+                        <button onclick="AFAAdmin.DocumentosModule.herdarRiscosPCMSO()" class="w-full py-3 bg-afa-brand text-white text-xs font-black rounded-xl hover:shadow-lg transition-all uppercase tracking-widest">
+                            Importar Riscos e Sugerir Exames
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4" id="pcmso-cards-container">
+                    <div class="p-12 text-center text-content-muted opacity-50">Nenhum exame mapeado. Use o botão de importação acima.</div>
+                </div>
+            </div>
+
+            <div id="pcmso-tab-content-coordenacao" class="hidden space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card p-6 space-y-4">
+                        <h4 class="font-black text-xs uppercase text-afa-brand flex items-center gap-2">
+                            <i class="ph ph-user-focus"></i> Médico Coordenador
+                        </h4>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-content-muted ml-1">Nome Completo</label>
+                                <input type="text" id="pcmso-medico-nome" class="input-field w-full px-4 py-2 rounded-xl text-xs" placeholder="Dr. Nome do Médico">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-content-muted ml-1">CRM / UF</label>
+                                    <input type="text" id="pcmso-medico-crm" class="input-field w-full px-4 py-2 rounded-xl text-xs" placeholder="12345/SP">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-content-muted ml-1">CPF</label>
+                                    <input type="text" id="pcmso-medico-cpf" class="input-field w-full px-4 py-2 rounded-xl text-xs" placeholder="000.000.000-00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card p-6 space-y-4">
+                        <h4 class="font-black text-xs uppercase text-afa-brand flex items-center gap-2">
+                            <i class="ph ph-hospital"></i> Unidade de Atendimento
+                        </h4>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-content-muted ml-1">Clínica Parceira</label>
+                                <input type="text" id="pcmso-clinica-nome" class="input-field w-full px-4 py-2 rounded-xl text-xs" placeholder="Clínica Exemplo SST">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-content-muted ml-1">Endereço da Unidade</label>
+                                <input type="text" id="pcmso-clinica-endereco" class="input-field w-full px-4 py-2 rounded-xl text-xs" placeholder="Rua exemplo, 123 - Centro">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="AFAAdmin.DocumentosModule.salvarConfiguracaoNR7()" class="px-8 py-3 bg-afa-brand text-white text-xs font-black rounded-xl uppercase tracking-widest hover:shadow-lg transition-all">
+                    Salvar Configurações de Saúde
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,18 +1,33 @@
 import { supabase } from '/src/shared/supabaseClient.js';
+import { getSupabaseSession, logout } from '/src/shared/session.js';
 
 let parceiroLogado = null;
 let clientesCarteira = [];
 
-async function init() {
-    const user = JSON.parse(localStorage.getItem('afa_user_session'));
-    if(!user) return window.location.href = 'login.html';
+function showToast(msg, tipo) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const cores = { success: 'bg-emerald-500', error: 'bg-red-500', info: 'bg-blue-500', warning: 'bg-yellow-500 text-black' };
+  const el = document.createElement('div');
+  el.className = (cores[tipo] || cores.info) + ' text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2';
+  const icons = { success: 'check-circle', error: 'warning-circle', info: 'info', warning: 'warning' };
+  el.innerHTML = '<i class="ph ph-' + (icons[tipo] || 'info') + '"></i> ' + msg;
+  container.appendChild(el);
+  setTimeout(function() { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(function() { el.remove(); }, 300); }, 3500);
+}
 
-    const { data: parceiro } = await supabase.from('parceiros').select('*').eq('email', user.email).single();
+async function init() {
+    const session = await getSupabaseSession();
+    if (!session) { window.location.href = 'login.html'; return; }
+
+    const { data: parceiro } = await supabase.from('parceiros').select('*').eq('id', session.user.id).single();
     if(parceiro) {
         parceiroLogado = parceiro;
         document.getElementById('nome-parceiro').innerText = parceiro.nome;
         carregarCarteira();
         carregarSelectEmpresas();
+    } else {
+        showToast('Parceiro não encontrado. Contate o administrador.', 'error');
     }
 }
 
@@ -74,8 +89,8 @@ window.enviarArquivoAfa = async (e) => {
     const file = fileInput.files[0];
     const btn = document.getElementById('btn-submit');
 
-    if(!empresaId) return alert('Selecione um cliente.');
-    if(!file) return alert('Selecione um arquivo.');
+    if(!empresaId) return showToast('Selecione um cliente.', 'warning');
+    if(!file) return showToast('Selecione um arquivo.', 'warning');
 
     btn.innerText = "Enviando...";
     btn.disabled = true;
@@ -84,7 +99,7 @@ window.enviarArquivoAfa = async (e) => {
     const { data, error } = await supabase.storage.from('documentos_clientes').upload(fileName, file);
 
     if(error) {
-        alert("Erro ao enviar: " + error.message);
+        showToast('Erro ao enviar: ' + error.message, 'error');
         btn.innerText = "Enviar para AFA";
         btn.disabled = false;
         return;
@@ -101,12 +116,12 @@ window.enviarArquivoAfa = async (e) => {
     });
 
     if(!dbError) {
-        alert("Documentação enviada!");
+        showToast('Documentação enviada com sucesso!', 'success');
         document.getElementById('form-upload-parceiro').reset();
         showView('dashboard');
         carregarCarteira();
     } else {
-        alert("Erro ao registrar.");
+        showToast('Erro ao registrar.', 'error');
     }
 
     btn.innerText = "Enviar para AFA";
@@ -119,19 +134,19 @@ window.importarTrabalhadores = async (event) => {
 
     const empresaId = document.getElementById('select-empresa').value;
     if (!empresaId) {
-        alert('Selecione um cliente primeiro!');
+        showToast('Selecione um cliente primeiro!', 'warning');
         event.target.value = '';
         return;
     }
 
     try {
         const data = await parseFile(file);
-        if (!data || data.length === 0) return alert('Nenhum dado encontrado');
+        if (!data || data.length === 0) return showToast('Nenhum dado encontrado', 'warning');
 
         const colunas = Object.keys(data[0]).map(k => k.toLowerCase());
         const map = detectarMapeamento(colunas, ['nome', 'cpf', 'cargo', 'setor', 'data_admissao', 'data_demissao', 'matricula', 'funcao', 'data_nascimento', 'sexo']);
 
-        if (!map.nome && !map.cpf) return alert('Colunas obrigatórias: Nome ou CPF');
+        if (!map.nome && !map.cpf) return showToast('Colunas obrigatórias: Nome ou CPF', 'error');
 
         let inseridos = 0, erros = 0;
         for (const row of data) {
@@ -157,7 +172,7 @@ window.importarTrabalhadores = async (event) => {
             } catch (e) { erros++; }
         }
 
-        alert(`Importação: ${inseridos} inseridos, ${erros} erros`);
+        showToast(`${inseridos} trabalhadores importados${erros > 0 ? ', ' + erros + ' erros' : ''}`, erros > 0 ? 'warning' : 'success');
         
         await supabase.from('movimentacoes_mensais').insert({
             empresa_id: empresaId,
@@ -166,7 +181,7 @@ window.importarTrabalhadores = async (event) => {
             mes_referencia: new Date().toISOString()
         });
 
-    } catch (err) { alert('Erro: ' + err.message); }
+    } catch (err) { showToast('Erro na importação: ' + err.message, 'error'); }
     event.target.value = '';
 };
 
@@ -232,7 +247,7 @@ window.showView = (v, btn = null) => {
     }
 };
 
-window.logout = () => { localStorage.clear(); window.location.href = 'login.html'; };
+window.logout = logout;
 
 const themeToggle = document.getElementById('theme-toggle');
 const html = document.documentElement;
@@ -240,25 +255,21 @@ const savedTheme = localStorage.getItem('afa_theme') || 'dark';
 if (savedTheme === 'dark') html.classList.add('dark');
 
 if(themeToggle) {
-    themeToggle.addEventListener('click', () => {
+    themeToggle.addEventListener('click', function() {
         html.classList.toggle('dark');
         localStorage.setItem('afa_theme', html.classList.contains('dark') ? 'dark' : 'light');
     });
 }
 
-// Aguarda validação do guard E Supabase disponíveis
 async function startApp() {
     await Promise.all([
-        new Promise(resolve => {
+        new Promise(function(resolve) {
             if (window.parceiroAccessGranted) resolve();
-            else document.addEventListener('parceiro:accessGranted', () => resolve(), { once: true });
+            else document.addEventListener('parceiro:accessGranted', function() { resolve(); }, { once: true });
         }),
-        new Promise(resolve => {
-            if (window.afaSupabaseReady) resolve();
-            else document.addEventListener('supabase:ready', () => resolve(), { once: true });
-        })
+        window.afaSupabaseReady
     ]);
-    await init();
+    init();
 }
 
 startApp();

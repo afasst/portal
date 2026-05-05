@@ -9,603 +9,659 @@ if (!window.AFAAdmin) window.AFAAdmin = {};
 AFAAdmin.SSOModule = {
     initialized: false,
     currentTab: 'vencimentos',
+    loadingASO: false,
+    loadingEnc: false,
+    autoRefreshInterval: null,
 
     init: function() {
-        this.carregarFiltros();
+        console.log('[SSOModule] Inicializando...');
         this.filtrarVencimentos();
         this.filtrarEncaminhamentos();
+        this.startAutoRefresh();
         this.initialized = true;
-        console.log('[SSOModule] Inicializado');
     },
 
     refresh: function() {
-        if (!this.initialized) {
-            this.init();
-        } else {
-            this.filtrarVencimentos();
-            this.filtrarEncaminhamentos();
-        }
+        if (!this.initialized) return this.init();
+        
+        console.log('[SSOModule] Refreshing data...');
+        // Só faz refresh se não estiver carregando
+        if (!this.loadingASO) this.filtrarVencimentos();
+        if (!this.loadingEnc) this.filtrarEncaminhamentos();
     },
 
-    carregarFiltros: async function() {
-        const [{ data: parceiros }, { data: empresas }] = await Promise.all([
-            window.supabase.from('parceiros').select('id, nome').order('nome'),
-            window.supabase.from('empresas').select('id, nome_fantasia').order('nome_fantasia')
-        ]);
-
-        const optsParceiros = '<option value="">Todos os Parceiros</option>' + 
-            (parceiros || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+    // --------------------------------------------
+    // AUTO REFRESH
+    // --------------------------------------------
+    startAutoRefresh: function() {
+        if (this.autoRefreshInterval) clearInterval(this.autoRefreshInterval);
         
-        const optsEmpresas = '<option value="">Todas as Empresas</option>' + 
-            (empresas || []).map(e => `<option value="${e.id}">${e.nome_fantasia}</option>`).join('');
+        this.autoRefreshInterval = setInterval(() => {
+            // Só executa se o módulo estiver visível e ativo
+            const ssoView = document.getElementById('view-sso');
+            if (ssoView && !ssoView.classList.contains('hidden')) {
+                console.log('[SSOModule] Auto-refresh executando...');
+                this.refresh();
+            }
+        }, 60000); // 60 segundos
+    },
 
-        ['filtro-sso-parceiro', 'filtro-enc-parceiro'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.innerHTML = optsParceiros;
-        });
-
-        ['filtro-sso-empresa', 'filtro-enc-empresa', 'filtro-pgr-empresa', 'filtro-pcmso-empresa'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.innerHTML = optsEmpresas;
-        });
+    stopAutoRefresh: function() {
+        if (this.autoRefreshInterval) {
+            clearInterval(this.autoRefreshInterval);
+            this.autoRefreshInterval = null;
+        }
     },
 
     // --------------------------------------------
     // TAB: VENCIMENTOS ASO
     // --------------------------------------------
     filtrarVencimentos: async function() {
+        if (this.loadingASO) return;
+        
         const tbody = document.getElementById('tbody-vencimentos-aso');
-        if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-afa-text">Carregando...</td></tr>';
+        if (!tbody) return;
+        
+        this.loadingASO = true;
+        
+        // Mantém os dados atuais mas mostra um indicador discreto se houver dados
+        const hasData = tbody.querySelectorAll('tr').length > 1;
+        if (!hasData) {
+            tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-content-muted">Carregando...</td></tr>';
+        }
         
         const parId = document.getElementById('filtro-sso-parceiro')?.value;
         const empId = document.getElementById('filtro-sso-empresa')?.value;
-        const status = document.getElementById('filtro-sso-status')?.value;
+        const statusFiltro = document.getElementById('filtro-sso-status')?.value;
 
         try {
-            const { data: asos, error } = await window.supabase
-                .from('asos')
-                .select('*, trabalhadores(nome, cpf, empresas(id, nome_fantasia, parceiro_id))')
-                .order('data_vencimento', { ascending: true });
+            const PAGE = 1000;
+            let allAsos = [];
+            let start = 0;
+            while (true) {
+                let q = window.supabase
+                    .from('asos')
+                    .select(`
+                        *,
+                        trabalhadores (
+                            id, nome, cpf,
+                            empresas (id, nome_fantasia, parceiro_id)
+                        )
+                    `)
+                    .order('data_vencimento', { ascending: true })
+                    .range(start, start + PAGE - 1);
 
-            if (error) {
-                console.error('[SSO] Erro:', error);
-                if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${error.message}</td></tr>`;
-                return;
+                const { data: page, error } = await q;
+                if (error) throw error;
+                if (page) allAsos = allAsos.concat(page);
+                if (!page || page.length < PAGE) break;
+                start += PAGE;
             }
+            const asos = allAsos;
 
-            let filtered = asos || [];
-            
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+
+            let filtered = (asos || []).map(a => {
+                const dataVenc = a.data_vencimento ? new Date(a.data_vencimento + 'T12:00:00') : null;
+                let statusEfetivo = a.status;
+
+                if (dataVenc && dataVenc < hoje && a.status !== 'realizado') {
+                    statusEfetivo = 'vencido';
+                }
+
+                return { ...a, statusEfetivo };
+            });
+
             if (parId) {
                 filtered = filtered.filter(a => a.trabalhadores?.empresas?.parceiro_id === parId);
             }
             if (empId) {
                 filtered = filtered.filter(a => a.trabalhadores?.empresas?.id === empId);
             }
-            if (status) {
-                filtered = filtered.filter(a => a.status === status);
+            if (statusFiltro) {
+                filtered = filtered.filter(a => a.statusEfetivo === statusFiltro);
             }
 
-            if (tbody) {
-                tbody.innerHTML = filtered.length ? filtered.map(a => this.renderVencimentoRow(a)).join('') : this.renderEmptyState('vencimentos');
+            if (filtered.length === 0) {
+                tbody.innerHTML = this.renderEmptyState('vencimentos');
+            } else {
+                tbody.innerHTML = filtered.map(a => this.renderVencimentoRow(a)).join('');
             }
-        } catch (e) {
-            console.error('[SSO] Exception:', e);
-            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${e.message}</td></tr>`;
+        } catch (error) {
+            console.error('[SSOModule] Erro ao carregar ASOs:', error);
+            if (!hasData) tbody.innerHTML = this.renderErrorState(6, error.message);
+        } finally {
+            this.loadingASO = false;
         }
     },
 
     renderVencimentoRow: function(aso) {
         const trab = aso.trabalhadores;
         const empresa = trab?.empresas;
-        const dataVenc =aso.data_vencimento ? new Date(aso.data_vencimento).toLocaleDateString('pt-BR') : '-';
-        const isVencido =aso.data_vencimento && new Date(aso.data_vencimento) < new Date();
+        const dataVenc = aso.data_vencimento ? new Date(aso.data_vencimento + 'T12:00:00').toLocaleDateString('pt-BR') : '-';
         
         let statusBadge = '';
-        if (aso.status === 'realizado') {
+        if (aso.statusEfetivo === 'realizado') {
             statusBadge = AFAAdmin.getBadge('realizado');
-        } else if (isVencido) {
-            statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-500/10 text-red-500 border border-red-500/20">
-                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>Vencido
+        } else if (aso.statusEfetivo === 'vencido') {
+            statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-red-500/10 text-red-500 border border-red-500/20 shadow-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>Vencido
             </span>`;
         } else {
             statusBadge = AFAAdmin.getBadge('pendente');
         }
 
-        return `<tr class="hover:bg-white/[0.04] transition-colors group">
+        return `<tr class="hover:bg-surface-element/30 transition-all group border-b border-surface-border last:border-0">
             <td class="p-4">
                 <div class="flex items-center gap-3">
                     ${AFAAdmin.getAvatar(trab?.nome, 'person')}
                     <div>
-                        <p class="text-white font-bold text-xs">${trab?.nome || '-'}</p>
-                        <p class="text-[10px] text-afa-text">${this.formatCPF(trab?.cpf)}</p>
+                        <p class="text-content-primary font-bold text-xs">${trab?.nome || 'N/A'}</p>
+                        <p class="text-[10px] text-content-muted font-mono">${this.formatCPF(trab?.cpf)}</p>
                     </div>
                 </div>
             </td>
-            <td class="p-4 text-afa-text text-xs">${empresa?.nome_fantasia || '-'}</td>
-            <td class="p-4 text-afa-text text-xs"><span class="bg-white/5 px-2 py-1 rounded">${aso.tipo_aso || '-'}</span></td>
-            <td class="p-4 text-afa-text text-xs font-mono ${isVencido ? 'text-red-500' : ''}">${dataVenc}</td>
+            <td class="p-4">
+                <p class="text-content-primary text-xs font-medium">${empresa?.nome_fantasia || '-'}</p>
+            </td>
+            <td class="p-4">
+                <span class="px-2 py-1 bg-surface-element text-content-secondary rounded text-[10px] font-bold uppercase tracking-wider">${aso.tipo_aso || 'EXAME'}</span>
+            </td>
+            <td class="p-4">
+                <p class="text-xs font-mono ${aso.statusEfetivo === 'vencido' ? 'text-red-500 font-bold' : 'text-content-secondary'}">${dataVenc}</p>
+            </td>
             <td class="p-4">${statusBadge}</td>
-            <td class="p-4 text-right opacity-50 group-hover:opacity-100 transition-opacity">
-                <button onclick="AFAAdmin.SSOModule.registrarASO('${aso.id}')" class="p-1.5 text-afa-text hover:text-emerald-500 hover:bg-emerald-500/10 rounded transition-colors mr-1" title="Registrar Realização">
-                    <i class="ph ph-check-circle text-lg"></i>
-                </button>
-                <button onclick="AFAAdmin.SSOModule.gerarEncaminhamento('${aso.id}')" class="p-1.5 text-afa-text hover:text-blue-400 hover:bg-blue-400/10 rounded transition-colors" title="Encaminhar">
-                    <i class="ph ph-arrow-right text-lg"></i>
-                </button>
+            <td class="p-4 text-right">
+                <div class="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button onclick="AFAAdmin.SSOModule.abrirModalRegistroASO('${aso.id}')" class="p-2 text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Registrar Resultado">
+                        <i class="ph ph-stethoscope text-lg"></i>
+                    </button>
+                    <button onclick="AFAAdmin.SSOModule.abrirModalEncaminhamento(null, '${trab?.id}')" class="p-2 text-afa-brand hover:bg-afa-brand/10 rounded-lg transition-colors" title="Novo Encaminhamento">
+                        <i class="ph ph-paper-plane-tilt text-lg"></i>
+                    </button>
+                </div>
             </td>
         </tr>`;
-    },
-
-    registrarASO: async function(id) {
-        const dataRealizacao = prompt('Data de realização do exame (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR'));
-        if (!dataRealizacao) return;
-
-        const parts = dataRealizacao.split('/');
-        if (parts.length !== 3) {
-            AFAAdmin.showToast('Data inválida. Use o formato DD/MM/AAAA', 'error');
-            return;
-        }
-
-        const dataFormat = `${parts[2]}-${parts[1]}-${parts[0]}`;
-        
-        const { error } = await window.supabase.from('asos').update({
-            status: 'realizado',
-            data_realizacao: dataFormat,
-            obs: 'Registrado via portal admin'
-        }).eq('id', id);
-
-        if (error) {
-            AFAAdmin.showToast('Erro ao registrar: ' + error.message, 'error');
-        } else {
-            AFAAdmin.showToast('ASO registrado com sucesso!', 'success');
-            this.filtrarVencimentos();
-        }
-    },
-
-    gerarEncaminhamento: function(asoId) {
-        this.abrirNovoEncaminhamento(asoId);
-    },
-
-    // --------------------------------------------
-    // TAB: PGR
-    // --------------------------------------------
-    carregarPGR: async function() {
-        const empId = document.getElementById('filtro-pgr-empresa')?.value;
-        if (!empId) return AFAAdmin.showToast('Selecione uma empresa', 'error');
-
-        const { data: pgrs } = await window.supabase.from('documentos')
-            .select('*')
-            .eq('empresa_id', empId)
-            .eq('tipo', 'pgr')
-            .order('criado_em', { ascending: false });
-
-        const container = document.getElementById('lista-pgr');
-        if (container) {
-            if (pgrs && pgrs.length) {
-                container.innerHTML = pgrs.map(p => this.renderDocumentoCard(p, 'pgr')).join('');
-            } else {
-                container.innerHTML = `<div class="p-8 text-center text-afa-text col-span-3">
-                    <i class="ph ph-file-text text-4xl mb-3 opacity-20"></i>
-                    <p>Nenhum PGR encontrado para esta empresa</p>
-                </div>`;
-            }
-        }
-    },
-
-    importarPGR: async function(evt) {
-        const empId = document.getElementById('filtro-pgr-empresa')?.value;
-        if (!empId) {
-            AFAAdmin.showToast('Selecione uma empresa primeiro', 'error');
-            evt.target.value = '';
-            return;
-        }
-
-        const file = evt.target.files[0];
-        if (!file) return;
-
-        try {
-            const fileName = `pgr/${empId}/${Date.now()}_${file.name}`;
-            
-            const { error: uploadError } = await window.supabase.storage
-                .from('documentos')
-                .upload(fileName, file);
-
-            if (uploadError) throw uploadError;
-
-            const { data: { publicUrl } } = window.supabase.storage
-                .from('documentos')
-                .getPublicUrl(fileName);
-
-            const { error: dbError } = await window.supabase.from('documentos').insert({
-                empresa_id: empId,
-                tipo: 'pgr',
-                nome: file.name,
-                url: publicUrl,
-                status: 'ativo'
-            });
-
-            if (dbError) throw dbError;
-
-            AFAAdmin.showToast('PGR importado com sucesso!', 'success');
-            this.carregarPGR();
-        } catch (e) {
-            AFAAdmin.showToast('Erro ao importar: ' + e.message, 'error');
-        } finally {
-            evt.target.value = '';
-        }
-    },
-
-    // --------------------------------------------
-    // TAB: PCMSO
-    // --------------------------------------------
-    carregarPCMSO: async function() {
-        const empId = document.getElementById('filtro-pcmso-empresa')?.value;
-        if (!empId) return AFAAdmin.showToast('Selecione uma empresa', 'error');
-
-        const { data: pcmso } = await window.supabase.from('documentos')
-            .select('*')
-            .eq('empresa_id', empId)
-            .eq('tipo', 'pcmso')
-            .order('criado_em', { ascending: false });
-
-        const container = document.getElementById('lista-pcmso');
-        if (container) {
-            if (pcmso && pcmso.length) {
-                container.innerHTML = pcmso.map(p => this.renderDocumentoCard(p, 'pcmso')).join('');
-            } else {
-                container.innerHTML = `<div class="p-8 text-center text-afa-text col-span-3">
-                    <i class="ph ph-first-aid-kit text-4xl mb-3 opacity-20"></i>
-                    <p>Nenhum PCMSO encontrado para esta empresa</p>
-                </div>`;
-            }
-        }
-    },
-
-    importarPCMSO: async function(evt) {
-        const empId = document.getElementById('filtro-pcmso-empresa')?.value;
-        if (!empId) {
-            AFAAdmin.showToast('Selecione uma empresa primeiro', 'error');
-            evt.target.value = '';
-            return;
-        }
-
-        const file = evt.target.files[0];
-        if (!file) return;
-
-        try {
-            const fileName = `pcmso/${empId}/${Date.now()}_${file.name}`;
-            
-            const { error: uploadError } = await window.supabase.storage
-                .from('documentos')
-                .upload(fileName, file);
-
-            if (uploadError) throw uploadError;
-
-            const { data: { publicUrl } } = window.supabase.storage
-                .from('documentos')
-                .getPublicUrl(fileName);
-
-            const { error: dbError } = await window.supabase.from('documentos').insert({
-                empresa_id: empId,
-                tipo: 'pcmso',
-                nome: file.name,
-                url: publicUrl,
-                status: 'ativo'
-            });
-
-            if (dbError) throw dbError;
-
-            AFAAdmin.showToast('PCMSO importado com sucesso!', 'success');
-            this.carregarPCMSO();
-        } catch (e) {
-            AFAAdmin.showToast('Erro ao importar: ' + e.message, 'error');
-        } finally {
-            evt.target.value = '';
-        }
-    },
-
-    renderDocumentoCard: function(doc, tipo) {
-        const icon = tipo === 'pgr' ? 'ph-shield-check' : 'ph-first-aid-kit';
-        const label = tipo === 'pgr' ? 'PGR' : 'PCMSO';
-        
-        return `<div class="bg-[#111] border border-afa-border p-5 rounded-xl hover:border-emerald-500/50 transition-all group">
-            <div class="flex justify-between items-start mb-3">
-                <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-emerald-500">
-                    <i class="ph ${icon} text-xl"></i>
-                </div>
-                <span class="text-[10px] text-afa-text">${doc.criado_em ? new Date(doc.criado_em).toLocaleDateString('pt-BR') : '-'}</span>
-            </div>
-            <p class="text-white font-bold text-sm mb-1">${label}</p>
-            <p class="text-afa-text text-[11px] truncate mb-3">${doc.nome || '-'}</p>
-            <div class="flex gap-2">
-                <a href="${doc.url || '#'}" target="_blank" class="flex-1 px-3 py-2 bg-white/5 rounded-lg text-center text-xs font-bold text-white hover:bg-white/10 transition-colors">
-                    <i class="ph ph-eye mr-1"></i> Visualizar
-                </a>
-                <button onclick="AFAAdmin.SSOModule.excluirDocumento('${doc.id}')" class="px-3 py-2 bg-red-500/10 text-red-500 rounded-lg hover:bg-red-500/20 transition-colors">
-                    <i class="ph ph-trash"></i>
-                </button>
-            </div>
-        </div>`;
-    },
-
-    excluirDocumento: async function(id) {
-        if (!confirm('Tem certeza que deseja excluir este documento?')) return;
-        
-        // Descobrir o tipo antes de excluir para recarregar só o necessário
-        const { data: doc } = await window.supabase.from('documentos').select('tipo').eq('id', id).single();
-        const { error } = await window.supabase.from('documentos').delete().eq('id', id);
-        
-        if (error) {
-            AFAAdmin.showToast('Erro ao excluir: ' + error.message, 'error');
-        } else {
-            AFAAdmin.showToast('Documento excluído!', 'success');
-            // Recarregar apenas se empresa estiver selecionada
-            if (doc?.tipo === 'pgr' && document.getElementById('filtro-pgr-empresa')?.value) this.carregarPGR();
-            if (doc?.tipo === 'pcmso' && document.getElementById('filtro-pcmso-empresa')?.value) this.carregarPCMSO();
-        }
     },
 
     // --------------------------------------------
     // TAB: ENCAMINHAMENTOS
     // --------------------------------------------
     filtrarEncaminhamentos: async function() {
+        if (this.loadingEnc) return;
+        
         const tbody = document.getElementById('tbody-encaminhamentos');
-        if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-afa-text">Carregando...</td></tr>';
+        if (!tbody) return;
+
+        this.loadingEnc = true;
+        
+        const hasData = tbody.querySelectorAll('tr').length > 1;
+        if (!hasData) {
+            tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-content-muted">Carregando...</td></tr>';
+        }
         
         const parId = document.getElementById('filtro-enc-parceiro')?.value;
         const empId = document.getElementById('filtro-enc-empresa')?.value;
-        const status = document.getElementById('filtro-enc-status')?.value;
 
         try {
-            const { data: encams, error } = await window.supabase
+            let query = window.supabase
                 .from('encaminhamentos')
-                .select('*, trabalhadores(nome, cpf, empresas(id, nome_fantasia, parceiro_id))')
+                .select(`
+                    *,
+                    trabalhadores (
+                        id, nome, cpf, empresa_id,
+                        empresas (id, nome_fantasia, parceiro_id)
+                    ),
+                    clinicas (id, nome)
+                `)
                 .order('criado_em', { ascending: false });
 
-            if (error) {
-                console.error('[Encaminhamentos] Erro:', error);
-                if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${error.message}</td></tr>`;
-                return;
-            }
+            const { data: encams, error } = await query;
+
+            if (error) throw error;
 
             let filtered = encams || [];
-            
             if (parId) {
                 filtered = filtered.filter(e => e.trabalhadores?.empresas?.parceiro_id === parId);
             }
             if (empId) {
                 filtered = filtered.filter(e => e.trabalhadores?.empresa_id === empId);
             }
-            if (status) {
-                filtered = filtered.filter(e => e.status === status);
-            }
 
-            if (tbody) {
-                tbody.innerHTML = filtered.length ? filtered.map(e => this.renderEncaminhamentoRow(e)).join('') : this.renderEmptyState('encaminhamentos');
+            if (filtered.length === 0) {
+                tbody.innerHTML = this.renderEmptyState('encaminhamentos');
+            } else {
+                tbody.innerHTML = filtered.map(e => this.renderEncaminhamentoRow(e)).join('');
             }
-        } catch (e) {
-            console.error('[Encaminhamentos] Exception:', e);
-            if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-red-500">Erro: ${e.message}</td></tr>`;
+        } catch (error) {
+            console.error('[SSOModule] Erro ao carregar encaminhamentos:', error);
+            if (!hasData) tbody.innerHTML = this.renderErrorState(6, error.message);
+        } finally {
+            this.loadingEnc = false;
         }
     },
 
     renderEncaminhamentoRow: function(enc) {
         const trab = enc.trabalhadores;
         const empresa = trab?.empresas;
+        const clinica = enc.clinicas;
+        const dataEnc = enc.criado_em ? new Date(enc.criado_em).toLocaleDateString('pt-BR') : '-';
         
         const statusBadge = enc.status === 'concluido' ? 
-            AFAAdmin.getBadge('concluido') : 
+            AFAAdmin.getBadge('realizado') : 
             AFAAdmin.getBadge('pendente');
 
-        return `<tr class="hover:bg-white/[0.04] transition-colors group">
-            <td class="p-4 text-afa-text text-xs">${enc.criado_em ? new Date(enc.criado_em).toLocaleDateString('pt-BR') : '-'}</td>
+        return `<tr class="hover:bg-surface-element/30 transition-all group border-b border-surface-border last:border-0">
+            <td class="p-4 text-xs font-mono text-content-secondary">${dataEnc}</td>
             <td class="p-4">
-                <p class="text-white font-bold text-xs">${trab?.nome || '-'}</p>
-                <p class="text-[10px] text-afa-text">${this.formatCPF(trab?.cpf)}</p>
+                <div class="flex items-center gap-3">
+                    ${AFAAdmin.getAvatar(trab?.nome, 'person')}
+                    <div>
+                        <p class="text-content-primary font-bold text-xs">${trab?.nome || 'N/A'}</p>
+                        <p class="text-[10px] text-content-muted font-mono">${this.formatCPF(trab?.cpf)}</p>
+                    </div>
+                </div>
             </td>
-            <td class="p-4 text-afa-text text-xs">${empresa?.nome_fantasia || '-'}</td>
-            <td class="p-4 text-afa-text text-xs"><span class="bg-white/5 px-2 py-1 rounded">${enc.tipo_encaminhamento || '-'}</span></td>
+            <td class="p-4">
+                <p class="text-content-primary text-xs font-medium">${empresa?.nome_fantasia || '-'}</p>
+                ${clinica ? `<p class="text-[10px] text-emerald-500 font-bold uppercase mt-0.5"><i class="ph ph-hospital-fill mr-1"></i>${clinica.nome}</p>` : ''}
+            </td>
+            <td class="p-4">
+                <span class="px-2 py-1 bg-surface-element text-content-secondary rounded text-[10px] font-bold uppercase tracking-wider">${enc.tipo_encaminhamento || 'ASO'}</span>
+            </td>
             <td class="p-4">${statusBadge}</td>
-            <td class="p-4 text-right opacity-50 group-hover:opacity-100 transition-opacity">
-                <button onclick="AFAAdmin.SSOModule.editarEncaminhamento('${enc.id}')" class="p-1.5 text-afa-text hover:text-blue-400 hover:bg-blue-400/10 rounded transition-colors mr-1" title="Editar">
-                    <i class="ph ph-pencil-simple text-lg"></i>
-                </button>
-                ${enc.status !== 'concluido' ? `
-                <button onclick="AFAAdmin.SSOModule.concluirEncaminhamento('${enc.id}')" class="p-1.5 text-afa-text hover:text-emerald-500 hover:bg-emerald-500/10 rounded transition-colors mr-1" title="Concluir">
-                    <i class="ph ph-check-circle text-lg"></i>
-                </button>
-                ` : ''}
-                <button onclick="AFAAdmin.SSOModule.excluirEncaminhamento('${enc.id}')" class="p-1.5 text-afa-text hover:text-red-500 hover:bg-red-500/10 rounded transition-colors" title="Excluir">
-                    <i class="ph ph-trash text-lg"></i>
-                </button>
+            <td class="p-4 text-right">
+                <div class="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    ${enc.status !== 'concluido' ? `
+                        <button onclick="AFAAdmin.SSOModule.abrirModalRegistroASO(null, '${enc.id}')" class="p-2 text-emerald-500 hover:bg-emerald-500/10 rounded-lg transition-colors" title="Registrar ASO">
+                            <i class="ph ph-check-circle text-lg"></i>
+                        </button>
+                        <button onclick="AFAAdmin.SSOModule.abrirModalEncaminhamento('${enc.id}')" class="p-2 text-content-muted hover:text-content-primary hover:bg-surface-element rounded-lg transition-colors" title="Editar">
+                            <i class="ph ph-pencil-simple text-lg"></i>
+                        </button>
+                    ` : ''}
+                    <button onclick="AFAAdmin.SSOModule.excluirEncaminhamento('${enc.id}')" class="p-2 text-red-400 hover:bg-red-400/10 rounded-lg transition-colors" title="Excluir">
+                        <i class="ph ph-trash text-lg"></i>
+                    </button>
+                </div>
             </td>
         </tr>`;
     },
 
-    abrirNovoEncaminhamento: async function(asoId = null) {
-        // ✅ FIX: busca async correta antes de renderizar o modal
-        const { data: empresas } = await window.supabase
-            .from('empresas')
-            .select('id, nome_fantasia')
-            .order('nome_fantasia');
-        
-        const optsEmpresas = (empresas || [])
-            .map(e => `<option value="${e.id}">${e.nome_fantasia}</option>`)
-            .join('');
+    // --------------------------------------------
+    // MODAL: ENCAMINHAMENTO
+    // --------------------------------------------
+    abrirModalEncaminhamento: async function(id = null, trabId = null) {
+        try {
+            const [{ data: empresas }, { data: clinicas }] = await Promise.all([
+                window.supabase.from('empresas').select('id, nome_fantasia').order('nome_fantasia'),
+                window.supabase.from('clinicas').select('id, nome').eq('status', 'ativo').order('nome')
+            ]);
 
-        const modal = this.criarModal('modal-encaminhamento', `
-            <div class="bg-surface-card border border-surface-border rounded-2xl w-full max-w-xl max-h-[90vh] overflow-hidden shadow-2xl">
-                <div class="p-6 border-b border-surface-border flex justify-between items-center">
-                    <h3 class="text-lg font-bold">Novo Encaminhamento</h3>
-                    <button onclick="fecharModal()" class="text-content-muted hover:text-content-primary"><i class="ph ph-x text-2xl"></i></button>
+            let encData = null;
+            if (id) {
+                const { data } = await window.supabase.from('encaminhamentos').select('*').eq('id', id).single();
+                encData = data;
+            }
+
+            const modal = this.criarModal('modal-encaminhamento', `
+                <div class="bg-surface-card border border-surface-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-2xl animate-fade-in-up">
+                    <div class="p-6 border-b border-surface-border flex justify-between items-center bg-surface-element/20">
+                        <div>
+                            <h3 class="text-lg font-black uppercase tracking-tight">${id ? 'Editar' : 'Novo'} Encaminhamento</h3>
+                            <p class="text-[10px] text-content-muted font-bold uppercase">Gestão de Saúde Ocupacional</p>
+                        </div>
+                        <button onclick="fecharModal()" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-element transition-colors"><i class="ph ph-x text-2xl"></i></button>
+                    </div>
+                    <div class="p-8 overflow-y-auto max-h-[calc(90vh-160px)] space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Empresa Cliente</label>
+                                    <select id="modal-enc-empresa" onchange="AFAAdmin.SSOModule.carregarTrabalhadoresModal()" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                        <option value="">Selecione a Empresa...</option>
+                                        ${(empresas || []).map(e => `<option value="${e.id}" ${encData?.empresa_id === e.id ? 'selected' : ''}>${e.nome_fantasia}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Trabalhador</label>
+                                    <select id="modal-enc-trabalhador" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                        <option value="">Selecione primeiro a empresa...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Tipo de Exame</label>
+                                    <select id="modal-enc-tipo" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                        <option value="admissional" ${encData?.tipo_encaminhamento === 'admissional' ? 'selected' : ''}>Admissional</option>
+                                        <option value="periodico" ${encData?.tipo_encaminhamento === 'periodico' ? 'selected' : ''}>Periódico</option>
+                                        <option value="demissional" ${encData?.tipo_encaminhamento === 'demissional' ? 'selected' : ''}>Demissional</option>
+                                        <option value="mudanca_funcao" ${encData?.tipo_encaminhamento === 'mudanca_funcao' ? 'selected' : ''}>Mudança de Função</option>
+                                        <option value="retorno_trabalho" ${encData?.tipo_encaminhamento === 'retorno_trabalho' ? 'selected' : ''}>Retorno ao Trabalho</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Clínica (Opcional)</label>
+                                    <select id="modal-enc-clinica" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                        <option value="">Rede Própria AFA</option>
+                                        ${(clinicas || []).map(c => `<option value="${c.id}" ${encData?.clinica_id === c.id ? 'selected' : ''}>${c.nome}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Data Agendada</label>
+                                    <input type="date" id="modal-enc-data" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" value="${encData?.data_encaminhamento || new Date().toISOString().split('T')[0]}">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Status</label>
+                                    <select id="modal-enc-status" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                        <option value="pendente" ${encData?.status === 'pendente' ? 'selected' : ''}>Pendente</option>
+                                        <option value="concluido" ${encData?.status === 'concluido' ? 'selected' : ''}>Concluído</option>
+                                        <option value="cancelado" ${encData?.status === 'cancelado' ? 'selected' : ''}>Cancelado</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Observações Técnicas</label>
+                            <textarea id="modal-enc-obs" rows="3" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" placeholder="Ex: Necessita jejum de 8h para exames complementares...">${encData?.observacoes || ''}</textarea>
+                        </div>
+                    </div>
+                    <div class="p-6 border-t border-surface-border flex justify-end gap-3 bg-surface-element/10">
+                        <button onclick="fecharModal()" class="px-6 py-3 rounded-xl text-xs font-bold text-content-muted hover:bg-surface-element transition-colors uppercase tracking-widest">Descartar</button>
+                        <button onclick="AFAAdmin.SSOModule.salvarEncaminhamento('${id || ''}')" class="px-8 py-3 bg-afa-brand text-white text-xs font-black rounded-xl hover:shadow-lg hover:shadow-afa-brand/20 transition-all uppercase tracking-widest">
+                            ${id ? 'Salvar Alterações' : 'Emitir Encaminhamento'}
+                        </button>
+                    </div>
                 </div>
-                <div class="p-6 overflow-y-auto max-h-[calc(90vh-140px)] space-y-4">
-                    <div>
-                        <label class="block text-xs font-bold text-content-muted uppercase mb-2">Empresa</label>
-                        <select id="modal-enc-empresa" onchange="AFAAdmin.SSOModule.carregarTrabalhadoresModal()" class="input-field w-full px-4 py-3 rounded-xl text-sm">
-                            <option value="">Selecione...</option>
-                            ${optsEmpresas}
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-content-muted uppercase mb-2">Trabalhador</label>
-                        <select id="modal-enc-trabalhador" class="input-field w-full px-4 py-3 rounded-xl text-sm">
-                            <option value="">Selecione a empresa primeiro...</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-content-muted uppercase mb-2">Tipo de Encaminhamento</label>
-                        <select id="modal-enc-tipo" class="input-field w-full px-4 py-3 rounded-xl text-sm">
-                            <option value="admissional">Admissional</option>
-                            <option value="periodico">Periódico</option>
-                            <option value="demissional">Demissional</option>
-                            <option value="retorno">Retorno ao Trabalho</option>
-                            <option value="mudanca">Mudança de Função</option>
-                            <option value="exame">Exame Específico</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-content-muted uppercase mb-2">Clínica de Destino</label>
-                        <select id="modal-enc-clinica" class="input-field w-full px-4 py-3 rounded-xl text-sm">
-                            <option value="">Selecione...</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-content-muted uppercase mb-2">Observações</label>
-                        <textarea id="modal-enc-obs" rows="3" class="input-field w-full px-4 py-3 rounded-xl text-sm" placeholder="Observações adicionais..."></textarea>
-                    </div>
-                </div>
-                <div class="p-6 border-t border-surface-border flex justify-end gap-3">
-                    <button onclick="fecharModal()" class="px-6 py-3 rounded-xl text-xs font-bold text-content-muted hover:text-content-primary transition-colors">Cancelar</button>
-                    <button onclick="AFAAdmin.SSOModule.salvarEncaminhamento()" class="px-6 py-3 bg-afa-brand rounded-xl text-white text-xs font-bold hover:bg-afa-brand-hover transition-colors">Criar Encaminhamento</button>
-                </div>
-            </div>
-        `);
-        
-        document.body.appendChild(modal);
-        setTimeout(() => modal.classList.remove('hidden'), 10);
-        
-        this.carregarClinicasModal();
+            `);
+
+            document.body.appendChild(modal);
+            setTimeout(() => modal.classList.remove('hidden'), 10);
+
+            if (encData?.empresa_id || trabId) {
+                const targetEmp = encData?.empresa_id || (await this.getEmpresaFromTrabalhador(trabId));
+                if (document.getElementById('modal-enc-empresa')) {
+                    document.getElementById('modal-enc-empresa').value = targetEmp;
+                    await this.carregarTrabalhadoresModal(encData?.trabalhador_id || trabId);
+                }
+            }
+        } catch (error) {
+            console.error('[SSOModule] Erro ao abrir modal:', error);
+            AFAAdmin.showToast('Erro ao preparar formulário', 'error');
+        }
     },
 
-    carregarTrabalhadoresModal: async function() {
+    getEmpresaFromTrabalhador: async function(trabId) {
+        const { data } = await window.supabase.from('trabalhadores').select('empresa_id').eq('id', trabId).single();
+        return data?.empresa_id;
+    },
+
+    carregarTrabalhadoresModal: async function(selectedId = null) {
         const empId = document.getElementById('modal-enc-empresa')?.value;
         if (!empId) return;
 
-        const { data: trabs } = await window.supabase.from('trabalhadores')
+        const { data: trabs } = await window.supabase
+            .from('trabalhadores')
             .select('id, nome')
             .eq('empresa_id', empId)
-            .eq('status_vinculo', 'ativo')
             .order('nome');
 
         const select = document.getElementById('modal-enc-trabalhador');
-        if (select && trabs) {
-            select.innerHTML = '<option value="">Selecione...</option>' + 
-                trabs.map(t => `<option value="${t.id}">${t.nome}</option>`).join('');
+        if (select) {
+            select.innerHTML = '<option value="">Selecione o Trabalhador...</option>' + 
+                (trabs || []).map(t => `<option value="${t.id}" ${selectedId === t.id ? 'selected' : ''}>${t.nome}</option>`).join('');
         }
     },
 
-    carregarClinicasModal: async function() {
-        const { data: clinicas } = await window.supabase.from('clinicas')
-            .select('id, nome')
-            .eq('status', 'ativo')
-            .order('nome');
-
-        const select = document.getElementById('modal-enc-clinica');
-        if (select && clinicas) {
-            select.innerHTML = '<option value="">Selecione...</option>' + 
-                clinicas.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
-        }
-    },
-
-    salvarEncaminhamento: async function() {
+    salvarEncaminhamento: async function(id = '') {
         const dados = {
-            trabalhador_id: document.getElementById('modal-enc-trabalhador')?.value,
             empresa_id: document.getElementById('modal-enc-empresa')?.value,
+            trabalhador_id: document.getElementById('modal-enc-trabalhador')?.value,
             tipo_encaminhamento: document.getElementById('modal-enc-tipo')?.value,
             clinica_id: document.getElementById('modal-enc-clinica')?.value || null,
-            observacoes: document.getElementById('modal-enc-obs')?.value || null,
-            status: 'pendente'
+            data_encaminhamento: document.getElementById('modal-enc-data')?.value,
+            status: document.getElementById('modal-enc-status')?.value,
+            observacoes: document.getElementById('modal-enc-obs')?.value
         };
 
-        if (!dados.trabalhador_id || !dados.empresa_id) {
-            AFAAdmin.showToast('Preencha todos os campos obrigatórios', 'error');
-            return;
+        if (!dados.empresa_id || !dados.trabalhador_id) {
+            return AFAAdmin.showToast('Empresa e Trabalhador são obrigatórios', 'warning');
         }
 
-        const { error } = await window.supabase.from('encaminhamentos').insert(dados);
+        try {
+            let res;
+            if (id) {
+                res = await window.supabase.from('encaminhamentos').update(dados).eq('id', id);
+            } else {
+                res = await window.supabase.from('encaminhamentos').insert(dados);
+            }
 
-        if (error) {
-            AFAAdmin.showToast('Erro ao criar: ' + error.message, 'error');
-        } else {
-            AFAAdmin.showToast('Encaminhamento criado com sucesso!', 'success');
-            this.filtrarEncaminhamentos();
+            if (res.error) throw res.error;
+
+            AFAAdmin.showToast(id ? 'Encaminhamento atualizado!' : 'Encaminhamento criado!', 'success');
             fecharModal();
-        }
-    },
-
-    concluirEncaminhamento: async function(id) {
-        const dataConclusao = prompt('Data de conclusão (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR'));
-        if (!dataConclusao) return;
-
-        const parts = dataConclusao.split('/');
-        if (parts.length !== 3) {
-            AFAAdmin.showToast('Data inválida', 'error');
-            return;
-        }
-
-        const dataFormat = `${parts[2]}-${parts[1]}-${parts[0]}`;
-
-        const { error } = await window.supabase.from('encaminhamentos').update({
-            status: 'concluido',
-            data_conclusao: dataFormat
-        }).eq('id', id);
-
-        if (error) {
-            AFAAdmin.showToast('Erro: ' + error.message, 'error');
-        } else {
-            AFAAdmin.showToast('Encaminhamento concluído!', 'success');
             this.filtrarEncaminhamentos();
+        } catch (error) {
+            AFAAdmin.showToast('Erro ao salvar: ' + error.message, 'error');
         }
-    },
-
-    editarEncaminhamento: async function(id) {
-        AFAAdmin.showToast('Funcionalidade em desenvolvimento', 'info');
     },
 
     excluirEncaminhamento: async function(id) {
-        if (!confirm('Tem certeza que deseja excluir?')) return;
-        
-        const { error } = await window.supabase.from('encaminhamentos').delete().eq('id', id);
-        
-        if (error) {
-            AFAAdmin.showToast('Erro: ' + error.message, 'error');
-        } else {
-            AFAAdmin.showToast('Excluído!', 'success');
+        if (!confirm('Deseja realmente excluir este encaminhamento?')) return;
+        try {
+            const { error } = await window.supabase.from('encaminhamentos').delete().eq('id', id);
+            if (error) throw error;
+            AFAAdmin.showToast('Encaminhamento removido', 'success');
             this.filtrarEncaminhamentos();
+        } catch (error) {
+            AFAAdmin.showToast('Erro ao excluir: ' + error.message, 'error');
         }
     },
 
     // --------------------------------------------
-    // HELPERS
+    // MODAL: REGISTRO DE ASO (Operacional)
     // --------------------------------------------
+    abrirModalRegistroASO: async function(asoId = null, encId = null) {
+        try {
+            let asoData = null;
+            let encData = null;
+
+            if (asoId) {
+                const { data } = await window.supabase.from('asos').select('*, trabalhadores(nome, empresa_id)').eq('id', asoId).single();
+                asoData = data;
+            } else if (encId) {
+                const { data } = await window.supabase.from('encaminhamentos').select('*, trabalhadores(nome, empresa_id)').eq('id', encId).single();
+                encData = data;
+            }
+
+            const trab = asoData?.trabalhadores || encData?.trabalhadores;
+            const trabNome = trab?.nome || 'Trabalhador';
+            const { data: profissionais } = await window.supabase.from('profissionais').select('id, nome, tipo_profissional').eq('status', 'ativo').order('nome');
+
+            const modal = this.criarModal('modal-registro-aso', `
+                <div class="bg-surface-card border border-surface-border rounded-2xl w-full max-w-xl shadow-2xl animate-fade-in-up">
+                    <div class="p-6 border-b border-surface-border flex justify-between items-center bg-emerald-500/5">
+                        <div>
+                            <h3 class="text-lg font-black uppercase tracking-tight text-emerald-500">Registrar Realização de ASO</h3>
+                            <p class="text-[10px] text-content-muted font-bold uppercase">${trabNome}</p>
+                        </div>
+                        <button onclick="fecharModal()" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-element transition-colors"><i class="ph ph-x text-2xl"></i></button>
+                    </div>
+                    <div class="p-8 space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Data Realização *</label>
+                                <input type="date" id="modal-aso-data-real" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" value="${new Date().toISOString().split('T')[0]}">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Próximo Vencimento *</label>
+                                <input type="date" id="modal-aso-data-venc" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" value="${this.calcularVencimentoPadrao()}">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Natureza do Exame *</label>
+                            <select id="modal-aso-natureza" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                <option value="">Selecione...</option>
+                                <option value="Admissional">Admissional</option>
+                                <option value="Periódico">Periódico</option>
+                                <option value="Retorno ao Trabalho">Retorno ao Trabalho</option>
+                                <option value="Mudança de Função">Mudança de Função</option>
+                                <option value="Demissional">Demissional</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Resultado Clínica *</label>
+                            <div class="flex gap-2">
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="aso-resultado" value="Apto" class="hidden peer">
+                                    <div class="p-3 text-center rounded-xl border border-surface-border text-[10px] font-black uppercase peer-checked:bg-emerald-500/10 peer-checked:border-emerald-500 peer-checked:text-emerald-500 transition-all">Apto</div>
+                                </label>
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="aso-resultado" value="Inapto" class="hidden peer">
+                                    <div class="p-3 text-center rounded-xl border border-surface-border text-[10px] font-black uppercase peer-checked:bg-red-500/10 peer-checked:border-red-500 peer-checked:text-red-500 transition-all">Inapto</div>
+                                </label>
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="aso-resultado" value="Apto com Restrições" class="hidden peer">
+                                    <div class="p-3 text-center rounded-xl border border-surface-border text-[10px] font-black uppercase peer-checked:bg-amber-500/10 peer-checked:border-amber-500 peer-checked:text-amber-500 transition-all">Apto c/ Restrição</div>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Médico / Profissional *</label>
+                                <select id="modal-aso-profissional" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium">
+                                    <option value="">Selecione...</option>
+                                    ${(profissionais || []).map(p => `<option value="${p.id}">${p.nome}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">CRM do Médico</label>
+                                <input type="text" id="modal-aso-crm" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" placeholder="Ex: CRM-SP 123456">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-content-muted mb-1.5 ml-1">Observações do ASO</label>
+                            <textarea id="modal-aso-obs" rows="2" class="input-field w-full px-4 py-3 rounded-xl text-sm font-medium" placeholder="Anotações complementares..."></textarea>
+                        </div>
+                    </div>
+                    <div class="p-6 border-t border-surface-border flex justify-end gap-3 bg-surface-element/10">
+                        <button onclick="fecharModal()" class="px-6 py-3 rounded-xl text-xs font-bold text-content-muted hover:bg-surface-element transition-colors uppercase tracking-widest">Cancelar</button>
+                        <button onclick="AFAAdmin.SSOModule.salvarRegistroASO('${asoId || ''}', '${encId || ''}')" class="px-8 py-3 bg-emerald-500 text-white text-xs font-black rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 transition-all uppercase tracking-widest">
+                            Finalizar e Sincronizar
+                        </button>
+                    </div>
+                </div>
+            `);
+
+            document.body.appendChild(modal);
+            setTimeout(() => modal.classList.remove('hidden'), 10);
+        } catch (error) {
+            console.error('[SSOModule] Erro ao abrir registro ASO:', error);
+            AFAAdmin.showToast('Erro ao carregar dados do registro', 'error');
+        }
+    },
+
+    calcularVencimentoPadrao: function() {
+        const d = new Date();
+        d.setFullYear(d.getFullYear() + 1);
+        return d.toISOString().split('T')[0];
+    },
+
+    salvarRegistroASO: async function(asoId, encId) {
+        const dataReal = document.getElementById('modal-aso-data-real')?.value;
+        const dataVenc = document.getElementById('modal-aso-data-venc')?.value;
+        const natureza = document.getElementById('modal-aso-natureza')?.value;
+        const resultado = document.querySelector('input[name="aso-resultado"]:checked')?.value;
+        const profissionalId = document.getElementById('modal-aso-profissional')?.value;
+        const crm = document.getElementById('modal-aso-crm')?.value;
+        const obs = document.getElementById('modal-aso-obs')?.value;
+
+        if (!dataReal || !dataVenc) {
+            return AFAAdmin.showToast('Datas são obrigatórias', 'warning');
+        }
+
+        if (!natureza) {
+            return AFAAdmin.showToast('Natureza do exame é obrigatória', 'warning');
+        }
+
+        if (!resultado) {
+            return AFAAdmin.showToast('Resultado do ASO é obrigatório', 'warning');
+        }
+
+        if (!profissionalId) {
+            return AFAAdmin.showToast('Profissional responsável é obrigatório', 'warning');
+        }
+
+        try {
+            if (encId && !asoId) {
+                const { data: enc } = await window.supabase.from('encaminhamentos').select('*').eq('id', encId).single();
+                const { error: errAso } = await window.supabase.from('asos').insert({
+                    trabalhador_id: enc.trabalhador_id,
+                    empresa_id: enc.empresa_id,
+                    tipo_aso: natureza,
+                    natureza_exame: natureza,
+                    data_realizacao: dataReal,
+                    data_vencimento: dataVenc,
+                    status: 'realizado',
+                    resultado: resultado,
+                    medico_examinador_crm: crm || null,
+                    obs: obs || null
+                });
+                if (errAso) throw errAso;
+                await window.supabase.from('encaminhamentos').update({ status: 'concluido', data_conclusao: dataReal }).eq('id', encId);
+            }
+            else if (asoId) {
+                const { error: errUpd } = await window.supabase.from('asos').update({
+                    tipo_aso: natureza,
+                    natureza_exame: natureza,
+                    data_realizacao: dataReal,
+                    data_vencimento: dataVenc,
+                    status: 'realizado',
+                    resultado: resultado,
+                    medico_examinador_crm: crm || null,
+                    obs: obs || null,
+                    atualizado_em: new Date().toISOString()
+                }).eq('id',asoId);
+                if (errUpd) throw errUpd;
+            }
+
+            AFAAdmin.showToast('ASO registrado com sucesso!', 'success');
+            fecharModal();
+            this.filtrarVencimentos();
+            this.filtrarEncaminhamentos();
+        } catch (error) {
+            console.error('[SSOModule] Erro ao salvar ASO:', error);
+            AFAAdmin.showToast('Erro ao salvar registro: ' + error.message, 'error');
+        }
+    },
+
+    abrirNovoEncaminhamento: async function() {
+        // Chamar a função abrirModalEncaminhamento sem parâmetros para abrir o modal para um novo encaminhamento
+        AFAAdmin.SSOModule.abrirModalEncaminhamento();
+    }
     showSSOTab: function(tabId, button) {
         document.querySelectorAll('.sso-tab').forEach(tab => {
-            tab.classList.remove('active');
-            tab.classList.remove('text-white');
+            tab.classList.remove('active', 'text-white');
+            tab.classList.add('text-content-muted');
         });
         
         if (button) {
-            button.classList.add('active');
-            button.classList.add('text-white');
+            button.classList.add('active', 'text-white');
+            button.classList.remove('text-content-muted');
         }
 
         document.querySelectorAll('.sso-content').forEach(content => {
             content.classList.add('hidden');
         });
 
-        document.getElementById('sso-' + tabId)?.classList.remove('hidden');
+        const target = document.getElementById('sso-' + tabId);
+        if (target) target.classList.remove('hidden');
         this.currentTab = tabId;
+        
+        if (tabId === 'vencimentos') this.filtrarVencimentos();
+        if (tabId === 'encaminhamentos') this.filtrarEncaminhamentos();
     },
 
     formatCPF: function(cpf) {
@@ -618,25 +674,32 @@ AFAAdmin.SSOModule = {
     },
 
     renderEmptyState: function(type) {
-        const icons = {
-            vencimentos: '<i class="ph ph-calendar-clock text-4xl mb-3 opacity-20"></i>',
-            encaminhamentos: '<i class="ph ph-arrow-right text-4xl mb-3 opacity-20"></i>'
-        };
         const msgs = {
-            vencimentos: 'Nenhum ASO encontrado com os filtros atuais.',
-            encaminhamentos: 'Nenhum encaminhamento encontrado.'
+            vencimentos: 'Nenhum vencimento de ASO mapeado.',
+            encaminhamentos: 'Nenhum encaminhamento pendente ou realizado.'
         };
-        
-        const cols = type === 'vencimentos' ? 6 : 6;
-        return `<tr><td colspan="${cols}" class="p-16 text-center text-afa-text">
-            <div class="flex flex-col items-center">${icons[type]}${msgs[type]}</div>
+        return `<tr><td colspan="6" class="p-20 text-center">
+            <div class="flex flex-col items-center justify-center opacity-30">
+                <i class="ph ph-files text-6xl mb-4"></i>
+                <p class="text-sm font-bold uppercase tracking-widest">${msgs[type]}</p>
+            </div>
+        </td></tr>`;
+    },
+
+    renderErrorState: function(cols, msg) {
+        return `<tr><td colspan="${cols}" class="p-12 text-center">
+            <div class="bg-red-500/10 border border-red-500/20 p-6 rounded-2xl inline-block max-w-md">
+                <i class="ph ph-warning-circle text-3xl text-red-500 mb-2"></i>
+                <p class="text-red-500 font-bold text-sm">Falha na Comunicação</p>
+                <p class="text-red-500/70 text-[10px] uppercase font-bold mt-1">${msg}</p>
+            </div>
         </td></tr>`;
     },
 
     criarModal: function(id, content) {
         const div = document.createElement('div');
         div.id = id;
-        div.className = 'fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden';
+        div.className = 'fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4';
         div.innerHTML = content;
         div.addEventListener('click', (e) => {
             if (e.target === div) fecharModal();
@@ -645,7 +708,6 @@ AFAAdmin.SSOModule = {
     }
 };
 
-// Global functions for window onclick
 window.showSSOTab = function(tabId, button) {
     if (AFAAdmin.SSOModule) AFAAdmin.SSOModule.showSSOTab(tabId, button);
 };
